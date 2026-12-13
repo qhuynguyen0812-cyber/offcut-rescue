@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Replan a small woodworking cut list around a piece you already cut. Compare reuse and discard in your browser.">
+<title>Offcut Rescue · Workshop planner</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap head">
+  <div class="brand"><svg viewBox="0 0 44 44" width="39" aria-hidden="true"><rect width="44" height="44" rx="9" fill="#f45628"/><path fill="#fff6df" d="M6 12h19L15 32H6zm22 0h10v20H18z"/><path d="M10 12v6m5-6v4m5-4v6m11 8v6m-5-4v4" stroke="#b63a15" stroke-width="1.7"/></svg>Offcut Rescue</div>
+  <div class="actions"><span class="small hide">ON DEVICE &nbsp; / &nbsp; MM</span><button id="reset">Reset example</button><button class="dark" id="print"><svg viewBox="0 0 20 20" width="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 7V2h10v5M5 15H2V7h16v8h-3M5 11h10v7H5z"/></svg>Print plan</button></div>
+</div></header>
+<main class="wrap">
+  <div class="heading"><div><p class="small accent">WORKSHOP &nbsp;/&nbsp; CUT PLANNER</p>
+    <h1>Cut short? Give it a new job.</h1>
+    <p>Measure your first piece. See what it can become before buying another board.</p></div>
+    <div class="ruler" aria-hidden="true"></div>
+  </div>
+  <form id="job" novalidate>
+    <div class="columns">
+      <section class="inputs card">
+        <h2><b>01</b> Original plan</h2>
+        <div class="block">
+          <label for="stock">Boards before cutting <span>mm</span></label>
+          <input id="stock" value="1000, 1000" autocomplete="off" maxlength="70" aria-describedby="format">
+          <label for="parts">Parts needed <span>mm</span></label>
+          <input id="parts" value="620, 590, 374, 374" autocomplete="off" maxlength="80" aria-describedby="format">
+          <p class="hint" id="format">Separate lengths with commas. Repeat a length for each copy. Board A and the target part come first.</p>
+          <div class="pair"><div><label for="kerf">Kerf <span>mm</span></label><input type="number" id="kerf" min="0" max="25" value="3"></div>
+          <div><label for="fresh">New board <span>mm</span></label><input type="number" id="fresh" min="1" max="99999" value="1000"></div></div>
+          <p class="hint">Kerf is the material lost with each cut.</p>
+        </div>
+        <div class="example"><p class="small">TRY A DIFFERENT JOB</p>
+          <div class="buttons"><button type="button" id="rack">Display rack</button><button type="button" id="frame">Picture frame</button></div>
+        </div>
+      </section>
+      <div class="right">
+        <section class="cut card">
+          <h2><b>02</b> First cut <span id="goal"></span></h2>
+          <div class="cutrow"><div class="measure"><label for="actual">Measured piece <span>mm</span></label><input type="number" id="actual" value="605" min="1"></div>
+          <div class="split">
+            <div id="beam"></div>
+            <input type="range" id="slider" aria-label="Measured length of the first piece in millimetres" min="1" max="997" value="605">
+            <div class="ends"><span>1</span><span id="end"></span></div>
+          </div></div>
+          <div id="trials" class="buttons"></div>
+        </section>
+        <p id="warning" role="alert" hidden></p>
+        <section class="result" aria-live="polite" aria-atomic="true" id="result"></section>
+      </div>
+    </div>
+  </form>
+  <section id="planner" class="card">
+    <div class="bar"><h2><b>03</b> Cutting map</h2>
+      <div class="toggle" role="group" aria-label="Compare plans"><button id="use" aria-pressed="true">Reuse A1</button><button id="toss" aria-pressed="false">Discard A1</button></div>
+    </div>
+    <div id="check"></div>
+    <div id="key"></div>
+    <div id="rows"></div>
+    <div id="total"></div>
+    <div id="ledger" class="ledger"></div>
+  </section>
+  <details id="assume" class="card">
+    <summary>How the planner checks a fit</summary>
+    <p>The ±1 mm check changes the measured length of A1 by one millimetre either way and recomputes A2 from the original stock. It counts purchases after optimising again. The assignments may change even when the count stays the same.</p>
+    <p>Use up to 8 boards and 9 parts of the same material and cross-section. Enter whole millimetres. The first cut has already split board A into measured piece A1 and remainder A2. Check A2 against the real board. All other boards are intact.</p>
+    <p>A part ending exactly at the edge needs no final cut. Every other cut consumes a full kerf. With a 3 mm kerf, a 590 mm requirement fits a 590 mm or 593 mm piece. A 591 mm or 592 mm piece would need another finishing method. The planner excludes partial kerfs, sanding, joins, defects, angles and clamping allowances.</p>
+    <p>The solver tries every subset of remaining parts on each board. It minimises new boards first, then future cuts, then keeps the longest single leftover. It assumes unlimited identical replacement boards. Compare with discarding only A1. A2 is kept in both cases.</p>
+    <p>Planning estimates only. Verify dimensions and practical clearances before using a plan. No information is uploaded or stored.</p>
+  </details>
+</main>
+<footer class="wrap"><span>Offcut Rescue</span><span>Whole millimetres · Straight cuts · One material</span></footer>
+<script src="solver.js"></script><script src="app.js"></script>
+</body></html>

@@ -1,2 +1,42 @@
-# offcut-rescue
-Rescue an already-cut piece with an offline, kerf-aware cut planner and a one-millimetre sensitivity check.
+# Offcut Rescue
+
+**A 620 mm rail came out at 605. Can you still finish the job with the boards you have?**
+
+[Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Check the math](#why-the-search-is-exact) · [Test cases](check.cjs)
+
+Offcut Rescue replans a small cut list after the first piece has already been separated. It compares the minimum number of new boards with that piece available and with it set aside. Both plans keep the other half. The printed sheet labels the sources, parts and leftovers so the next person can check the plan.
+
+![The 605 mm piece becomes the 590 mm rail, and board B supplies the original 620 mm rail.](images/rescue.png)
+
+## A one-minute test
+
+1. Open the example. Two 1,000 mm boards need to supply 620, 590, 374 and 374 mm parts. The first cut cost 3 mm. A1 is 605 mm and A2 has 392 mm left.
+2. Pick **Discard A1**. The remaining boards total 1,392 mm for 1,958 mm of parts. One replacement is necessary.
+3. Pick **Reuse A1**. A1 supplies 590, A2 supplies 374 and B supplies 620 and 374. The two original boards account for 1,958 mm of parts, 15 mm of kerf including the first cut, and 27 mm left over.
+4. Try **590**, **591** and **593**. In this conservative model, a 590 mm piece is already finished. At 591 mm there is no room for a full 3 mm trim to 590. At 593 mm there is. Watch the ±1 mm check flag a fragile decision.
+
+## Using a real cut list
+
+Use straight, interchangeable stock of the same material and cross-section. Enter the original lengths in order, board A first. Enter the intended part first in the second box. A repeated length is a separate part. Enter the actual piece length after cutting, the kerf, and the length sold as a replacement.
+
+The tool accepts positive whole millimetres up to 99,999, a kerf from 0 to 25 mm, 8 original boards and 9 pieces at most. The first cut must be a separation within A. Each required piece must also fit on a fresh board by itself. No network, accounts, telemetry, or saved input. To use offline, extract the repository and open `index.html` in a modern browser.
+
+## Why the search is exact
+
+For a nonempty set of n pieces on one board, reserve the n − 1 internal kerfs. The remaining length after the pieces must be zero or at least one more kerf. The first case ends at the edge. The second case separates the last part and leaves the residue. The order of pieces does not change this calculation.
+
+`solver.js` stores a best assignment for every subset of required part IDs. When a board is added it tries every submask that fits and combines it with the previous best for the complement. Every feasible assignment partitions this way. Equal lengths retain distinct IDs. A fresh board is charged only when used. One per required piece suffices as an upper bound.
+
+The comparison minimises purchases, then additional cuts, then maximises the longest single remaining piece. Each extension preserves this ordering or makes two results tie. The search uses O(B × 3ⁿ) time and O(B × 2ⁿ) retained states for B available and potential replacement boards. The UI also recalculates for both neighbouring valid integer measurements.
+
+## Testing and changes
+
+Run `node check.cjs` with Node.js 22 or newer. No installation is required. An independent recursive simulator places one piece at a time into physical remainders, including fresh boards. The suite compares all three objective values for both policies on 700 reproducible small jobs. It also checks every ID and each board's length balance. The interface was exercised at eight widths from 320 to 1440 pixels, including keyboard use, invalid values and print styling.
+
+The first layout showed one answer. The boundary cases above motivated the sensitivity strip. A browser run also revealed that identical frame pieces could swap labels even when the first one was on target. Equal parts now use the order on the sheet. These are software checks. No physical builds or user study have been conducted.
+
+No sanding, partial kerfs, bevels, grain, joints, defects, trim allowances or clamping clearances are modelled. Check the actual remainder and feasibility independently. This is a planning prototype.
+
+## Project credits
+
+Quang Huy is the project owner and entrant for Silicon Valley Buildathon. OpenAI Codex generated the implementation, interface, tests and documentation with AI assistance disclosed in the entry. The project uses native HTML, CSS and JavaScript. Playwright was used for browser checks and screenshots. The graphics use CSS and inline SVG.
