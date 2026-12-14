@@ -2,7 +2,7 @@
 
 **A 620 mm rail came out at 605. Can you still finish the job with the boards you have?**
 
-[Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Check the math](#why-the-search-is-exact) · [Test cases](check.cjs)
+[Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
 
 Offcut Rescue replans a small cut list after the first piece has already been separated. It compares the minimum number of new boards with that piece available and with it set aside. Both plans keep the other half. The printed sheet labels the sources, parts and leftovers so the next person can check the plan.
 
@@ -29,6 +29,30 @@ For a nonempty set of n pieces on one board, reserve the n − 1 internal kerfs.
 
 The comparison minimises purchases, then additional cuts, then maximises the longest single remaining piece. Each extension preserves this ordering or makes two results tie. The search uses O(B × 3ⁿ) time and O(B × 2ⁿ) retained states for B available and potential replacement boards. The UI also recalculates for both neighbouring valid integer measurements.
 
+## When does keeping A1 change the purchase?
+
+Try **620 → 621 → 623 mm** in the starter example. At 620, A1 fits P1 exactly. At 621, the extra millimetre is too narrow for a full trim. A2 is now 376 mm, also too close to 374 for a full trim. At 623, A1 can be trimmed to 620 and A2 is exactly 374.
+
+| New boards with A1 | New boards without A1 | First-piece readings |
+| ---: | ---: | ---: |
+| 0 | 1 | 89 |
+| 0 | 0 | 28 |
+| 1 | 1 | 880 |
+
+All 997 whole-millimetre readings are counted once. Keeping A1 saves one board at **374, 377–404, 407, 590, 593–620, 623, 967 and 970–997 mm**. These intervals apply only to this cut list. The counts say nothing about how often real cuts go wrong.
+
+### Reproduce the comparison
+
+Run [`node verify.cjs`](verify.cjs) from the repository root with Node.js 22 or newer. The script independently places each part into a physical remainder or a new board. It compares the purchase count, additional cuts and longest remnant, then replays each row to check the board labels, part IDs and length balances.
+
+| Cases | Inputs | Plans checked |
+| --- | ---: | ---: |
+| Small solver grid | 68,904 | 137,808 |
+| Eight boards and nine parts, two part orders | 40 | 80 |
+| Every reading of the starter example | 997 | 1,994 |
+
+The grid covers first boards up to 8 mm, an optional second board up to 5 mm, one to three parts of 1–5 mm, kerfs of 0–2 mm and replacements of 4, 6 or 8 mm. Parts are listed in descending order. The grid excludes parts that cannot fit a replacement individually. It tests every valid split for each remaining input. The form also checks that the intended first part fits board A. The limit cases sample five readings at each of four kerfs. These tests supplement the proof above and exercise the same solver as the [original entry](https://github.com/qhuynguyen0812-cyber/offcut-rescue/blob/967485c08f6ddb672b98366732a3ca26574fb618/solver.js).
+
 ## Testing and changes
 
 Run `node check.cjs` with Node.js 22 or newer. No installation is required. An independent recursive simulator places one piece at a time into physical remainders, including fresh boards. The suite compares all three objective values for both policies on 700 reproducible small jobs. It also checks every ID and each board's length balance. The interface was exercised at eight widths from 320 to 1440 pixels, including keyboard use, invalid values and print styling.
@@ -39,4 +63,4 @@ No sanding, partial kerfs, bevels, grain, joints, defects, trim allowances or cl
 
 ## Project credits
 
-Quang Huy is the project owner and entrant for Silicon Valley Buildathon. OpenAI Codex generated the implementation, interface, tests and documentation with AI assistance disclosed in the entry. The project uses native HTML, CSS and JavaScript. Playwright was used for browser checks and screenshots. The graphics use CSS and inline SVG.
+Quang Huy is the project owner and entrant for Silicon Valley Buildathon and GenHacks. OpenAI Codex generated the implementation, interface, tests and documentation with AI assistance disclosed in the entry. The project uses native HTML, CSS and JavaScript. Playwright was used for browser checks and screenshots. The graphics use CSS and inline SVG.
