@@ -4,7 +4,7 @@
 <meta name="description" content="Replan a small woodworking cut list around a piece you already cut. Compare reuse and discard in your browser.">
 <title>Offcut Rescue · Workshop planner</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=layout1">
 </head>
 <body>
 <header><div class="wrap head">
@@ -55,7 +55,18 @@
     <div class="bar"><h2><b>03</b> Cutting map</h2>
       <div class="toggle" role="group" aria-label="Compare plans"><button id="use" aria-pressed="true">Reuse A1</button><button id="toss" aria-pressed="false">Discard A1</button></div>
     </div>
-    <div id="check"></div>
+    <div id="check">
+      <div class="verdict" aria-live="polite">
+        <strong id="checkTitle"></strong><span id="checkText"></span>
+      </div>
+      <div class="readings" id="numbers"></div>
+      <div id="switcher" hidden><span id="cost"></span><button type="button" class="dark" id="lock" aria-describedby="cost"></button></div>
+    </div>
+    <div id="case" hidden>
+      <button type="button" id="boundary">Try 751 mm</button>
+      <span>Can the same purchase need a different layout?</span>
+      <p id="caseNote" hidden>Two 374 mm pieces and one 3 mm cut fill 751 mm. At 750 mm they do not fit. At 752 mm there is only 1 mm to trim. Switch layouts above to see where both pieces go.</p>
+    </div>
     <div id="key"></div>
     <div id="rows"></div>
     <div id="total"></div>
@@ -63,7 +74,8 @@
   </section>
   <details id="assume" class="card">
     <summary>How the planner checks a fit</summary>
-    <p>The ±1 mm check changes the measured length of A1 by one millimetre either way and recomputes A2 from the original stock. It counts purchases after optimising again. The assignments may change even when the count stays the same.</p>
+    <p>The ±1 mm check changes the measured length of A1 by one millimetre either way and recomputes A2 from the original stock. The first row of numbers shows each valid reading. In the exact plan, each purchase count comes from a fresh optimisation. “Replan” flags the boards where the displayed part assignments or cut counts would fail.</p>
+    <p>When the map fails at a neighbouring reading, choose <b>Use one layout</b>. This keeps both assignments and cut counts fixed at every shown reading. Each variable board must have room for a full final cut even at its shortest. For this comparison both reuse and discard follow that rule. Offcuts and the length check use the central measurement. Measure both pieces before using the sheet.</p>
     <p>Use up to 8 boards and 9 parts of the same material and cross-section. Enter whole millimetres. The first cut has already split board A into measured piece A1 and remainder A2. Check A2 against the real board. All other boards are intact.</p>
     <p>A part ending exactly at the edge needs no final cut. Every other cut consumes a full kerf. With a 3 mm kerf, a 590 mm requirement fits a 590 mm or 593 mm piece. A 591 mm or 592 mm piece would need another finishing method. The planner excludes partial kerfs, sanding, joins, defects, angles and clamping allowances.</p>
     <p>The solver tries every subset of remaining parts on each board. It minimises new boards first, then future cuts, then keeps the longest single leftover. It assumes unlimited identical replacement boards. Compare with discarding only A1. A2 is kept in both cases.</p>
@@ -71,5 +83,5 @@
   </details>
 </main>
 <footer class="wrap"><span>Offcut Rescue</span><span>Whole millimetres · Straight cuts · One material</span></footer>
-<script src="solver.js"></script><script src="app.js"></script>
+<script src="solver.js?v=layout1"></script><script src="app.js?v=layout1"></script>
 </body></html>

@@ -2,11 +2,30 @@
 
 **A 620 mm rail came out at 605. Can you still finish the job with the boards you have?**
 
-[Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
+[Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
 
 Offcut Rescue replans a small cut list after the first piece has already been separated. It compares the minimum number of new boards with that piece available and with it set aside. Both plans keep the other half. The printed sheet labels the sources, parts and leftovers so the next person can check the plan.
 
 ![The 605 mm piece becomes the 590 mm rail, and board B supplies the original 620 mm rail.](images/rescue.png)
+
+## Same purchase, different layout
+
+Select **Try 751 mm** in the [cutting map](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#planner). At 750, 751 and 752 mm the job needs one more board. Can you print one sheet for all three readings?
+
+| Plan | Where the two 374 mm parts go | New boards | Cuts remaining | Works at |
+| --- | --- | ---: | ---: | --- |
+| Exact at 751 | Both on A1 | 1 | 3 | 751 mm only |
+| **Use one layout** | One on B and one on New 1 | 1 | 4 | 750, 751 and 752 mm |
+
+At 751 mm, two 374 mm parts and one 3 mm cut fill A1 exactly. At 750 they do not fit. At 752 the 1 mm left over cannot accommodate a full trim. Switching layouts costs one more cut and keeps A1 intact. At **590 mm** the tradeoff is different. One layout would require an extra board, so it is worth measuring again before buying.
+
+The first version checked purchase counts at nearby lengths. Replaying the chosen map across the starter example exposed **15 of 997** readings where a neighbouring length invalidates the sheet. At **246, 751 and 997 mm** all the valid purchase counts stay the same. The demo now names the affected board and offers an alternative without changing the default optimum.
+
+### How to verify the new mode
+
+A fixed layout keeps the part IDs on the same boards with the same number of cuts at every valid whole-millimetre reading within ±1 mm. A2 moves in the opposite direction to A1. An exact ending cannot work at two different lengths, so each used, varying board needs space for every cut at its shortest. For a zero-width kerf it must have a positive remainder even there. Other boards still allow exact endings. Purchases, cuts and longest remainder are optimised in that order, with the last criterion measured at the entered length. Check physical clearances separately.
+
+Run [`node layout.cjs`](layout.cjs) with Node.js 22+. A separate search tracks physical remainders at all readings together, keeping a part placement only if it consumes the same number of cuts in each case. All **73,994** fixed layouts matched the independent optimum across 36,000 small inputs and 997 starter readings under both policies. The script also replays each exact layout to verify the warnings. These are simulated checks.
 
 ## A one-minute test
 
@@ -51,7 +70,7 @@ Run [`node verify.cjs`](verify.cjs) from the repository root with Node.js 22 or 
 | Eight boards and nine parts, two part orders | 40 | 80 |
 | Every reading of the starter example | 997 | 1,994 |
 
-The grid covers first boards up to 8 mm, an optional second board up to 5 mm, one to three parts of 1–5 mm, kerfs of 0–2 mm and replacements of 4, 6 or 8 mm. Parts are listed in descending order. The grid excludes parts that cannot fit a replacement individually. It tests every valid split for each remaining input. The form also checks that the intended first part fits board A. The limit cases sample five readings at each of four kerfs. These tests supplement the proof above and exercise the same solver as the [original entry](https://github.com/qhuynguyen0812-cyber/offcut-rescue/blob/967485c08f6ddb672b98366732a3ca26574fb618/solver.js).
+The grid covers first boards up to 8 mm, an optional second board up to 5 mm, one to three parts of 1–5 mm, kerfs of 0–2 mm and replacements of 4, 6 or 8 mm. Parts are listed in descending order. The grid excludes parts that cannot fit a replacement individually. It tests every valid split for each remaining input. The form also checks that the intended first part fits board A. The limit cases sample five readings at each of four kerfs. These tests supplement the proof above and exercise the exact mode from the [original entry](https://github.com/qhuynguyen0812-cyber/offcut-rescue/blob/967485c08f6ddb672b98366732a3ca26574fb618/solver.js).
 
 ## Testing and changes
 

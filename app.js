@@ -7,7 +7,32 @@ const jobs={
 }
 const boards=n=>n+' new board'+(n===1?'':'s')
 const part=i=>'P'+(i+1)
-let mode='keep',lastKey,engine
+let mode='keep',lastKey,engine,locked=false
+
+function showCheck(readings, exact, fixed, actual) {
+  const fails = readings.some(row=>row.failed.length)
+  const sameCount = readings.every(row=>row.n===exact.buy)
+  const title = locked ? 'One layout for ±1 mm' : '±1 mm check'
+  const desc = readings.length===1 ? 'Only one valid reading.'
+    : locked ? 'Same parts and cut counts at every reading. Leftovers shown at '+actual+' mm.'
+    : fails ? (sameCount ? 'Same purchase count, but the map changes.' : 'A 1 mm change affects purchases. Recheck the length.')
+    : 'This layout fits all shown readings.'
+  el('check').className = fails && !locked ? 'sensitive' : ''
+  el('checkText').textContent = desc
+  el('checkTitle').textContent = title
+  el('numbers').innerHTML = readings.map(row=>{
+    const report = locked || !row.failed.length ? 'Fits' : 'Replan '+row.failed.join(' + ')
+    return '<div class="'+(row.mm===actual?'now':'')+'"><strong>'+row.mm+' mm</strong>'+
+      '<span>'+(locked?fixed.buy:row.n)+' new</span><small>'+report+'</small></div>'
+  }).join('')
+  el('switcher').hidden = !fails
+  if (!fails) return
+  const buy = fixed.buy - exact.buy, cuts = fixed.cuts - exact.cuts
+  const cost = buy ? buy+' more board'+(buy===1?'':'s') : 'Same board count'
+  const work = cuts ? Math.abs(cuts)+(cuts>0?' more':' fewer')+' cut'+(Math.abs(cuts)===1?'':'s') : 'same cut count'
+  el('cost').textContent = (locked?'Compared with the exact plan':'One layout for all readings')+' · '+cost+', '+work+'.'
+  el('lock').textContent = locked ? 'Back to exact plan' : 'Use one layout'
+}
 function parseList(id){
   const list=el(id).value.split(',').map(s=>s.trim())
   if(!list.every(s=>/^\d+$/.test(s))) throw Error('Use whole millimetres separated by commas in '+(id==='stock'?'boards.':'parts.'))
@@ -29,22 +54,27 @@ function render(){
     el('end').textContent=engine.max+' mm'
     el('actual').max=engine.max
     el('goal').textContent='Aim '+parts[0]+' mm'
-    const result=engine.measure(actual)
+    const exact=engine.measure(actual)
     el('slider').value=actual
-    const {rest,keep,discard,saved}=result
-    const map=result[mode],reuse=mode==='keep'
-    const neighbours=[actual-1,actual,actual+1].filter(mm=>mm>=1&&mm<=engine.max).map(mm=>({
-      mm,n:(mm===actual?result:engine.measure(mm))[mode].buy
+    const readings=engine.audit(actual,exact[mode]).map(row=>({
+      ...row, n:(row.mm===actual?exact:engine.measure(row.mm))[mode].buy
     }))
-    const sensitive=neighbours.some(o=>o.n!==map.buy)
-    el('check').className=sensitive?'sensitive':''
-    el('check').innerHTML='<div><strong>±1 mm check</strong><span>'+(sensitive?'Recheck the length. One millimetre changes the purchase.':neighbours.length===1?'Only one valid reading.':'Same purchase count at nearby lengths.')+'</span></div><div class="readings">'+neighbours.map(o=>'<div '+(o.mm===actual?'class="now"':'')+'><strong>'+o.mm+' mm</strong><span>'+o.n+' new</span></div>').join('')+'</div>'
+    const needsPlan=readings.some(row=>row.failed.length)
+    const fixed=needsPlan ? engine.fixed(actual) : null
+    if (!needsPlan) locked=false
+    if (fixed && engine.audit(actual,fixed[mode]).some(row=>row.failed.length))
+      throw Error('Layout check failed. Verify the measurements before continuing.')
+    const {rest,keep,discard,saved}=locked ? fixed : exact
+    const map=(locked ? fixed : exact)[mode],reuse=mode==='keep'
+    showCheck(readings,exact[mode],fixed?.[mode],actual)
+    el('boundary').hidden = key!==JSON.stringify([[1000,1000],[620,590,374,374],3,1000])
+    el('boundary').setAttribute('aria-pressed',actual===751 && reuse)
     const first=keep.rows[0]
     el('use').setAttribute('aria-pressed',reuse)
     el('toss').setAttribute('aria-pressed',!reuse)
     el('print').disabled=false
     el('warning').hidden=true
-    for(const name of ['planner','result','trials','beam']) el(name).hidden=false
+    for(const name of ['planner','result','trials','beam','case']) el(name).hidden=false
     el('beam').innerHTML='<div class="tags"><span>A1 · '+actual+'</span><span>A2 · '+rest+'</span></div><div class="beam"><i style="width:'+actual/stock[0]*100+'%"></i><i style="width:'+rest/stock[0]*100+'%"></i></div>'
     const diff=parts[0]-actual
     const offset=diff?Math.abs(diff)+' mm '+(diff>0?'short':'over'):'On target'
@@ -59,11 +89,14 @@ function render(){
     const near=parts.filter(v=>actual>v&&actual-v<kerf).sort((a,b)=>b-a)[0]
     let message=first.ids.length?'A1 becomes '+first.ids.map(i=>part(i)+' ('+parts[i]+' mm)').join(' + ')+'.'+(first.ids.indexOf(0)<0?' Find P1 on '+keep.rows.find(b=>b.ids.includes(0)).id+'.':''):'A1 stays intact for a future job.'
     if(near) message+=' A '+(actual-near)+' mm trim to '+near+' is narrower than the '+kerf+' mm kerf.'
-    if(!reuse)message='Set aside the '+actual+' mm piece. Keep the remainder of board A.'
+    if(!reuse)message='Set aside the '+actual+' mm piece.'+(rest?' Keep the remainder of board A.':'')
+    if(locked)message+=' This plan keeps the same layout across the readings below.'
     const headline=!reuse?boards(discard.buy)+' if discarded':saved?'Save '+(saved===1?'one board':saved+' boards'):keep.buy===0?'No new board needed':boards(keep.buy)+' needed'
     el('result').className='result '+(!reuse||keep.buy?'caution':'')
-    el('result').innerHTML='<div><div class="small">'+offset+' &nbsp; / &nbsp; '+(reuse?'REUSE':'DISCARD')+'</div><h3>'+headline+'</h3><p>'+message+'</p></div><div class="compare"><div>Discard A1 <strong>'+discard.buy+'</strong></div><div>Reuse A1 <strong>'+keep.buy+'</strong></div><small>New boards required</small></div>'
+    el('result').innerHTML='<div><div class="small">'+offset+' &nbsp; / &nbsp; '+(reuse?'REUSE':'DISCARD')+(locked?' · ±1 MM':'')+'</div><h3>'+headline+'</h3><p>'+message+'</p></div><div class="compare"><div>Discard A1 <strong>'+discard.buy+'</strong></div><div>Reuse A1 <strong>'+keep.buy+'</strong></div><small>New boards required</small></div>'
     el('key').innerHTML='<div><span class="label cutkey"></span>Part</div><div><span class="label upcycle"></span>From A1</div><div><span class="label loss"></span>Kerf</div><div><span class="label scrap"></span>Leftover</div><span>Lengths in mm · Shared scale</span>'
+    el('case').hidden = el('boundary').hidden
+    el('caseNote').hidden = actual!==751 || !reuse
     const scale=Math.max(...map.rows.map(b=>b.mm))
     el('rows').innerHTML=map.rows.map(b=>{
       let bars='',notes=[]
@@ -86,7 +119,7 @@ function render(){
   }catch(err){
     el('warning').textContent=err.message
     el('warning').hidden=false
-    for(const name of ['planner','result','trials','beam']) el(name).hidden=true
+    for(const name of ['planner','result','trials','beam','case']) el(name).hidden=true
     el('print').disabled=true
     el('slider').disabled=true
     el('end').textContent=''
@@ -96,20 +129,31 @@ function render(){
 function preset(name){
   fields.forEach((id,i)=>{el(id).value=jobs[name][i]})
   mode='keep'
+  locked=false
   render()
 }
 el('job').addEventListener('submit',ev=>ev.preventDefault())
 el('job').addEventListener('input',ev=>{
   if(ev.target===el('slider'))el('actual').value=ev.target.value
   mode='keep'
+  locked=false
   render()
 })
 el('trials').addEventListener('click',e=>{
-  if(e.target.dataset.mm){el('actual').value=e.target.dataset.mm;mode='keep';render()}
+  if(e.target.dataset.mm){el('actual').value=e.target.dataset.mm;mode='keep';locked=false;render()}
 })
 el('reset').onclick=el('rack').onclick=()=>preset('rack')
 el('frame').onclick=()=>preset('frame')
-el('use').onclick=()=>{mode='keep';render()}
-el('toss').onclick=()=>{mode='discard';render()}
+el('use').onclick=()=>{mode='keep';locked=false;render()}
+el('toss').onclick=()=>{mode='discard';locked=false;render()}
+el('boundary').onclick=()=>{
+  el('actual').value=751
+  mode='keep'
+  locked=false
+  render()
+  el('check').scrollIntoView({block:'center'})
+  el('lock').focus({preventScroll:true})
+}
+el('lock').onclick=()=>{locked=!locked;render()}
 el('print').onclick=()=>window.print()
 render()

@@ -20,6 +20,15 @@ const Offcut = (() => {
     if (after===0) return {cuts:count-1, tail:0}
     return after>=k ? {cuts:count,tail:after-k} : null
   }
+  function fixedFit(board, sum, count, k) {
+    if (!count || board.minimum === undefined) return fit(board.mm, sum, count, k)
+    // Finishing at the exact edge cannot work at two different lengths.
+    // Reserve every cut on the shortest board. Report the centre reading.
+    const used = sum + count*k
+    // Even a zero-width cut is omitted if the piece already ends at the edge.
+    const room = k === 0 ? used < board.minimum : used <= board.minimum
+    return room ? {cuts:count, tail:board.mm-used} : null
+  }
   function table(parts,kerf,fresh) {
     const size = 1<<parts.length, full = size-1
     const weights=Array(size).fill(0), counts=Array(size).fill(0)
@@ -34,7 +43,7 @@ const Offcut = (() => {
     const seed=Array(size).fill(null)
     seed[0]=zero
     function add(dp, board, bought) {
-      const out=Array(size), fits=weights.map((n,i)=>fit(board.mm,n,counts[i],kerf))
+      const out=Array(size), fits=weights.map((n,i)=>fixedFit(board,n,counts[i],kerf))
       for (let mask=0;mask<size;mask++) {
         let best=null
         for(let take=mask;;take=(take-1)&mask) {
@@ -83,14 +92,34 @@ const Offcut = (() => {
     const other=stock.slice(1).map((mm,i)=>({id:String.fromCharCode(66+i),mm}))
     const plan=table(parts,kerf,fresh)
     const max=stock[0]-kerf
-    function measure(actual) {
+    function solve(actual, fixed) {
       if(!Number.isInteger(actual)||actual<1||actual>max) throw Error('The first piece must measure 1 to '+max+' mm after kerf.')
       const rest=max-actual
       const remaining=rest?[{id:'A2',mm:rest},...other]:other
-      const keep=plan([{id:'A1',mm:actual},...remaining]), discard=plan(remaining)
+      const first={id:'A1',mm:actual}
+      if (fixed && max > 1) {
+        first.minimum = Math.max(1, actual - 1)
+        if (rest) remaining[0].minimum = Math.max(0, rest - 1)
+      }
+      const keep=plan([first,...remaining]), discard=plan(remaining)
       return {actual,rest,keep,discard,saved:discard.buy-keep.buy}
     }
-    return {max,measure}
+    // Replay this exact assignment without optimising a second time.
+    function audit(actual, map) {
+      const readings = [actual-1,actual,actual+1].filter(mm=>mm>=1 && mm<=max)
+      return readings.map(mm=>{
+        const failed=[]
+        for (const row of map.rows) {
+          if (!row.ids.length || !['A1','A2'].includes(row.id)) continue
+          const length = row.id==='A1' ? mm : max-mm
+          const sum = row.ids.reduce((total,i)=>total+parts[i],0)
+          const f = fit(length,sum,row.ids.length,kerf)
+          if (!f || f.cuts!==row.passes) failed.push(row.id)
+        }
+        return {mm,failed}
+      })
+    }
+    return {max, measure:mm=>solve(mm,false), fixed:mm=>solve(mm,true), audit}
   }
   return {prepare,fit}
 })()
