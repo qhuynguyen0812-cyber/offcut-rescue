@@ -310,3 +310,22 @@ footer span:first-child{font-weight:750}
  #reserveLock{display:none}
  #reserve .reserveAction h3{margin:5px 0}
 }
+
+#windows{padding:13px 15px;margin-top:12px;background:#f4f6f0;border:1px solid var(--line);border-radius:8px}
+#windows summary{font-size:16px}
+#windows .hint{font-size:14px;line-height:1.45;margin:9px 0 0;max-width:86ch}
+#windows a{color:#00594c}
+.rangeInfo,#spans{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap;justify-content:space-between;margin:12px 0}
+#rangeCount{font-size:14px}
+#rail{height:16px;border-radius:3px;position:relative;background:#dce1df;margin:16px 0 6px}
+#rail span,#rail i{position:absolute;inset-block:0;background:var(--green);min-width:1px}
+#rail i{inset-block:-5px;width:3px;background:var(--hot);outline:1px solid white;transform:translateX(-50%)}
+#spans{justify-content:flex-start}
+#spans span{padding:4px 8px;border:1px solid #abc8bb;border-radius:5px;color:#125341;background:#fff;font:600 14px/1.3 Consolas,monospace}
+#spans .contains{background:var(--green);color:white}
+#spans .contains:before{content:"✓ "}
+@media print{#windows{display:none!important}}
+
+#kitTrials button[aria-pressed=true]{background:var(--ink);color:white}
+#kitTrials button{min-height:42px}
+@media(max-width:450px){#kitTrials button{flex:1;padding:6px 4px}}

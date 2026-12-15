@@ -249,6 +249,60 @@ const Offcut = (() => {
   function reserve(input, actual, rest, policy, later) {
     return planJobs(input,actual,rest,policy,later,null)
   }
-  return {prepare,fit,reserve,checkReservation}
+  // All integer A1 measurements that permit zero purchases on a single job.
+  // A1 and A2 always sum to max. Each reading may use a different layout.
+  function purchaseFree(input, policy='keep') {
+    validate(input)
+    if (policy !== 'keep' && policy !== 'discard') throw Error('Unknown reuse policy.')
+    const {parts, stock, kerf:k} = input
+    const max = stock[0]-k
+    const size = 1<<parts.length, full = size-1
+    // For a nonempty group, the shortest fit ends exactly at the edge.
+    // A longer length needs a full last kerf. No intermediate length works.
+    const edge = [0]
+    for (let mask=1;mask<size;mask++) {
+      const rest=mask&(mask-1)
+      edge.push(edge[rest]+parts[31-Math.clz32(mask^rest)]+(rest?k:0))
+    }
+    // First decide which parts fit on the intact stock alone.
+    let possible = new Uint8Array(size)
+    possible[0]=1
+    for (const length of stock.slice(1)) {
+      const next = possible.slice()
+      for (let mask=1; mask<size; mask++) {
+        if (possible[mask]) continue
+        for (let group=mask; group; group=(group-1)&mask) {
+          if (possible[mask^group] && (length===edge[group] || length>=edge[group]+k)) {
+            next[mask]=1
+            break
+          }
+        }
+      }
+      possible=next
+    }
+    const intervals = edge.map((d,i)=>!i ? [[0,max]] : k<2 ? [[d,max]] : [[d,d],[d+k,max]])
+    const spans = []
+    for (let left=0; left<(policy==='keep'?size:1); left++) {
+      if (edge[left]>max) continue
+      const unused=full^left
+      for (let right=unused;;right=(right-1)&unused) {
+        if (possible[unused^right] && edge[left]+edge[right]<=max) {
+          for (const [a,b] of intervals[left]) for (const [c,d] of intervals[right]) {
+            const lo=Math.max(1,a,max-d), hi=Math.min(max,b,max-c)
+            if (lo<=hi) spans.push([lo,hi])
+          }
+        }
+        if (!right) break
+      }
+    }
+    const merged=[]
+    for (const [lo,hi] of spans.sort((a,b)=>a[0]-b[0])) {
+      const last=merged.at(-1)
+      if (last && lo<=last[1]+1) last[1]=Math.max(last[1],hi)
+      else merged.push([lo,hi])
+    }
+    return merged
+  }
+  return {prepare,fit,reserve,checkReservation,purchaseFree}
 })()
 if(typeof module!=='undefined') module.exports=Offcut

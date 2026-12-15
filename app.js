@@ -2,6 +2,7 @@
 const el=id=>document.getElementById(id)
 const fields=['stock','parts','kerf','fresh','actual']
 const jobs={
+  kit:['1000, 1000, 1000, 1000','505, 505, 440, 440, 440, 440, 440, 440',3,1000,441],
   rack:['1000, 1000','620, 590, 374, 374',3,1000,605],
   frame:['900, 900','500, 500, 350, 350',2,900,351]
 }
@@ -123,6 +124,48 @@ function parseList(id){
   if(!list.every(s=>/^\d+$/.test(s))) throw Error('Use whole millimetres separated by commas in '+(id==='stock'?'boards.':'parts.'))
   return list.map(Number)
 }
+// Exact first-job measurements only. A measured A2 makes the split independent.
+let rangeCache = {key:null}
+function showRanges(input, actual, isKit, buy) {
+  const panel = el('windows')
+  panel.hidden = paired || locked
+  if (panel.hidden) return
+  const key = JSON.stringify([input,mode])
+  if (rangeCache.key !== key) rangeCache = {key, spans:Offcut.purchaseFree(input,mode)}
+  const spans=rangeCache.spans
+  const max=input.stock[0]-input.kerf
+  const count=spans.reduce((n,[a,b])=>n+b-a+1,0)
+  const inside=spans.some(([a,b])=>a<=actual&&actual<=b)
+  if (inside !== (buy===0)) throw Error('The measurement check disagrees with the layout.')
+  el('rangeTitle').textContent='Which readings avoid a purchase?'
+  el('rangeCount').textContent=(mode==='keep'?'Reuse A1':'Discard A1')+' · '+count+' of '+max+' whole-mm readings'
+  el('rangeFit').textContent=actual+' mm · '+(inside?'Fits existing stock':'Needs extra stock')
+  el('exampleSource').hidden=!isKit
+  el('kitTrials').hidden=!isKit
+  for (const button of el('kitTrials').querySelectorAll('button')) {
+    button.setAttribute('aria-pressed',String(Number(button.dataset.kit)===actual))
+  }
+  const band=el('rail')
+  band.replaceChildren()
+  const list=el('spans')
+  list.replaceChildren()
+  for (const [a,b] of spans) {
+    const segment=document.createElement('span')
+    segment.style.left=100*(a-1)/max+'%'
+    segment.style.width=100*(b-a+1)/max+'%'
+    band.append(segment)
+    const label=document.createElement('span')
+    label.textContent=a===b?String(a):a+'–'+b
+    if (a<=actual && actual<=b) label.className='contains'
+    list.append(label)
+  }
+  if (!count) list.textContent='No reading fits this stock.'
+  const mark=document.createElement('i')
+  mark.style.left=100*(actual-.5)/max+'%'
+  band.append(mark)
+  el('rangeEnd').textContent=max+' mm'
+}
+
 function render(){
   reserveFixed=false
   try {
@@ -181,6 +224,8 @@ function render(){
     showCheck(readings,exact[mode],fixed?.[mode],actual,savings,parts,rest)
     el('recheck').setAttribute('aria-pressed',actual===591 && reuse)
     const isRack=key===JSON.stringify([[1000,1000],[620,590,374,374],3,1000])
+    const isKit=key===JSON.stringify([[1000,1000,1000,1000],[505,505,440,440,440,440,440,440],3,1000])
+    showRanges({stock,parts,kerf,fresh},actual,isKit && reuse,map.buy)
     el('boundary').hidden = paired || !isRack
     el('mismatch').hidden = !isRack || paired
     el('boundary').setAttribute('aria-pressed',actual===751 && reuse)
@@ -252,6 +297,7 @@ function render(){
   }
 }
 function preset(name){
+  el('windows').open=name==='kit'
   paired=false
   el('reserve').open=false
   el('later').value='350, 400'
@@ -271,6 +317,18 @@ el('trials').addEventListener('click',e=>{
 })
 el('reset').onclick=el('rack').onclick=()=>preset('rack')
 el('frame').onclick=()=>preset('frame')
+function loadKit(){
+  preset('kit')
+  el('windows').scrollIntoView({block:'center'})
+  el('rangeTitle').focus({preventScroll:true})
+}
+el('kit').onclick=loadKit
+el('kitTrials').onclick=event=>{
+  if (!event.target.dataset.kit) return
+  el('actual').value=event.target.dataset.kit
+  locked=false
+  render()
+}
 el('use').onclick=()=>{mode='keep';locked=false;render()}
 el('toss').onclick=()=>{mode='discard';locked=false;render()}
 el('recheck').onclick=()=>{
@@ -448,7 +506,8 @@ el('printBoth').onclick=()=>{
 window.addEventListener('afterprint',()=>document.body.classList.remove('bothJobs'))
 el('twoJobs').onclick=()=>twoJobs()
 el('print').onclick=()=>{document.body.classList.remove('bothJobs');window.print()}
-if (location.hash==='#two-pieces') mismatch()
+if (location.hash==='#enclosure') loadKit()
+else if (location.hash==='#two-pieces') mismatch()
 else if (location.hash==='#two-jobs') twoJobs()
 else if (location.hash==='#tail-727') twoJobs(727)
 else if (location.hash==='#tail-753') twoJobs(753)

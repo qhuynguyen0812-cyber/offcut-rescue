@@ -4,7 +4,7 @@
 <meta name="description" content="Replan a small woodworking cut list around a piece you already cut. Compare reuse and discard in your browser.">
 <title>Offcut Rescue · Workshop planner</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=both3">
+<link rel="stylesheet" href="style.css?v=fit4">
 </head>
 <body>
 <header><div class="wrap head">
@@ -32,7 +32,7 @@
           <p class="hint">Kerf is the material lost with each cut.</p>
         </div>
         <div class="example"><p class="small">TRY A DIFFERENT JOB</p>
-          <div class="buttons"><button type="button" id="rack">Display rack</button><button type="button" id="frame">Picture frame</button><button type="button" id="twoJobs">Two jobs</button></div>
+          <div class="buttons"><button type="button" id="rack">Display rack</button><button type="button" id="frame">Picture frame</button><button type="button" id="twoJobs">Two jobs</button><button type="button" id="kit">Enclosure · 8 parts</button></div>
         </div>
       </section>
       <div class="right">
@@ -77,6 +77,19 @@
       </details>
       <div id="switcher" hidden><span id="cost"></span><button type="button" class="dark" id="lock" aria-describedby="cost"></button></div>
     </div>
+    <details id="windows">
+      <summary id="rangeTitle">Which readings avoid a purchase?</summary>
+      <div class="rangeInfo"><strong id="rangeFit"></strong><span id="rangeCount"></span></div>
+      <div id="rail" aria-hidden="true"></div>
+      <div class="ends" aria-hidden="true"><span>1 mm</span><span id="rangeEnd"></span></div>
+      <p class="hint">Green means the first job fits. The orange line marks your measurement. Exact ranges in mm follow.</p>
+      <div id="spans"></div>
+      <div id="kitTrials" class="buttons" role="group" aria-label="Simulate the first measurement" hidden>
+        <button type="button" data-kit="440">440 mm</button><button type="button" data-kit="441">441 mm</button><button type="button" data-kit="443">443 mm</button>
+      </div>
+      <p class="hint" id="exampleSource" hidden>Try the three measurements here. An exact 440 mm part fits. A 1 mm trim is too narrow for the model’s 3 mm cut. At 443 mm the full cut fits again. The eight lengths come from the untapped size-specific profiles in <a href="https://github.com/Rat-Rig/V-Core-3/blob/4f5d91f42c9a9f7ec346c73728fa6329491aad8c/docs/src/bom/3.0/V-Core%203%20Enclosure%20Kit%20Public%20BOM.csv#L63-L69" target="_blank" rel="noopener noreferrer">Rat Rig’s 300 mm enclosure list</a>. Stock and first cut are simulated.</p>
+      <p class="hint">This compares separate layouts for each possible first cut. A2 changes with A1. Use the actual measured lengths for your plan. These counts are not probabilities.</p>
+    </details>
     <div id="case" hidden>
       <span>Try two edge cases</span>
       <button type="button" id="recheck">591 mm · Can you buy less?</button>
@@ -142,5 +155,5 @@
   </details>
 </main>
 <footer class="wrap"><span>Offcut Rescue</span><span>Whole millimetres · Straight cuts · One material</span></footer>
-<script src="solver.js?v=both3"></script><script src="app.js?v=both3"></script>
+<script src="solver.js?v=fit4"></script><script src="app.js?v=fit4"></script>
 </body></html>

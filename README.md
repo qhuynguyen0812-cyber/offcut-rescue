@@ -2,11 +2,37 @@
 
 **A 620 mm rail came out at 605. Can you still finish the job with the boards you have?**
 
-[Try the 1 mm test](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#tail-727) · [Plan two jobs from the same stock](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-jobs) · [See why a perfect first cut can still cost a board](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-pieces) · [Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
+[Try eight published lengths](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#enclosure) · [Try the 1 mm test](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#tail-727) · [Plan two jobs from the same stock](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-jobs) · [See why a perfect first cut can still cost a board](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-pieces) · [Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
 
 Offcut Rescue replans a small cut list after the first piece has already been separated. It compares the minimum number of new boards with that piece available and with it set aside. Both plans keep the other half. The printed sheet labels the sources, parts and leftovers so the next person can check the plan.
 
 ![The 605 mm piece becomes the 590 mm rail, and board B supplies the original 620 mm rail.](images/rescue.png)
+
+## Why can an extra millimetre cost a purchase?
+
+[Try a published set of lengths](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#enclosure). Take four 1,000 mm lengths of identical material. We need two 505 mm parts and six 440 mm parts. Suppose the first piece came out short. Switch between the three measurements under **Which readings avoid a purchase?**
+
+| First piece | Other half after 3 mm kerf | Additional stock | Reason |
+| ---: | ---: | ---: | --- |
+| 440 mm | 557 mm | 0 | The first piece is exactly the length of a shorter part. |
+| 441 mm | 556 mm | 1 | A 1 mm trim cannot absorb the full kerf. Only seven of the eight parts fit on the remaining stock. |
+| 443 mm | 554 mm | 0 | The first piece can now supply 440 mm after the 3 mm cut. |
+
+At 440 and 443 mm, put a 505 on A2. The other three lengths can take 505 + 440, 440 + 440 and 440 + 440. At 441 mm, A1 supplies nothing, A2 holds at most one part, and each full length holds at most two. This gives a check on the result without running the solver.
+
+**Source and scope.** The part counts and dimensions come from [Rat Rig’s V-Core 3.0 enclosure parts list](https://github.com/Rat-Rig/V-Core-3/blob/4f5d91f42c9a9f7ec346c73728fa6329491aad8c/docs/src/bom/3.0/V-Core%203%20Enclosure%20Kit%20Public%20BOM.csv#L63-L89), lines 67–68, 77–78 and 87–88, [source licence](https://github.com/Rat-Rig/V-Core-3/blob/4f5d91f42c9a9f7ec346c73728fa6329491aad8c/LICENSE). Only the two size-specific entries without a tap mark are used per size. The eight parts share a profile. This is a one-dimensional test of lengths, not a fabrication guide or a complete enclosure. Starting quantities, cuts, measurement errors and the 3 mm kerf are simulated. No hardware was built or savings measured.
+
+| Enclosure size | Simulated 1 m lengths in stock | Readings needing no purchase with A1 | Without A1 |
+| --- | ---: | ---: | ---: |
+| 300 mm | 4 | 339 | 112 |
+| 400 mm | 8 | 911 | 455 |
+| 500 mm | 8 | 711 | 355 |
+
+**How to verify.** Run `node ranges.cjs` and `node verify.cjs`. For each set we test all 997 integer readings of A1 after the first cut under each policy. The first test compares the displayed ranges with reoptimising each layout, plus 6,262 more readings on 360 generated jobs. The second packs the same three sets independently, comparing purchases, further cuts, longest leftover and all assigned parts. Counts describe this grid only.
+
+**Why the ranges can have holes.** For a nonempty subset, let E be the sum of its lengths and the kerfs between parts. The subset fits exactly at E or anywhere from E plus one kerf upwards. For every pair of disjoint subsets assigned to A1 and A2, check that the remaining parts can fit the intact stock. Reflect A2’s allowed ranges about the fixed combined length, intersect with A1’s, then merge the resulting integer intervals. With discard selected, A1 gets the empty subset. This does not scan all 99,999 possible lengths.
+
+The range view applies to the first job only. Each measurement can use a different layout. It hides when you measure A2 separately or lock a single layout, since those change the question.
 
 ## Would you buy the spare board?
 

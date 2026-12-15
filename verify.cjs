@@ -208,3 +208,14 @@ assert.deepEqual(exampleCheck.savings[0].best.rows.find(r=>r.id==='A1').ids,[1])
 // Both neighbours can help. Keep each comparison separate.
 const tie = prepare({stock:[10],parts:[3],fresh:6,kerf:2})
 assert.deepEqual(tie.compare(4,'keep').savings.map(r=>r.mm),[3,5])
+
+// Same-profile untapped lengths from the three published enclosure sizes.
+// Exercise every integer split with the independent physical packing search.
+let enclosureReadings = 0
+for (const short of [440,540,640]) {
+  const long=short+65
+  const job={stock:Array(short===440?4:8).fill(1000),parts:[long,long,...Array(6).fill(short)],kerf:3,fresh:1000}
+  enclosureReadings+=check(job,range(997))
+}
+assert.equal(enclosureReadings,2991)
+console.log('Enclosure measurement cases checked independently:',enclosureReadings)
