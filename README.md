@@ -2,11 +2,31 @@
 
 **A 620 mm rail came out at 605. Can you still finish the job with the boards you have?**
 
-[See why a perfect first cut can still cost a board](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-pieces) · [Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
+[Plan two jobs from the same stock](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-jobs) · [See why a perfect first cut can still cost a board](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-pieces) · [Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
 
 Offcut Rescue replans a small cut list after the first piece has already been separated. It compares the minimum number of new boards with that piece available and with it set aside. Both plans keep the other half. The printed sheet labels the sources, parts and leftovers so the next person can check the plan.
 
 ![The 605 mm piece becomes the 590 mm rail, and board B supplies the original 620 mm rail.](images/rescue.png)
+
+## Why keep two shorter pieces?
+
+[Open the two-job example](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-jobs). The rack has a 745 mm first piece. Next comes an order for 350 and 400 mm. Try **Print both jobs** for the separate reservation sheet.
+
+| Plan | Remnants after the first job (mm) | Buy now | Buy later | Further cuts across both jobs |
+| --- | --- | ---: | ---: | ---: |
+| Follow the original sheet | 745, 252, 30 | 1 | 1 | 6 |
+| Reserve for the second job | 368, 252, 407 | 1 | 0 | 6 |
+
+The single-job tie breaker keeps a long piece intact. Both new parts would have to use that one piece. Even with a perfect end fit, 350 + 3 + 400 needs **753 mm**. Instead, take a 374 mm part from A1 now. Its 368 mm tail can supply the 350 mm part, and the 407 mm tail of B can supply 400 mm. The two jobs together need one fewer 1,000 mm board with the same number of cuts. Change the later lengths to `350, 392`. They fit exactly in 745 mm, so the saving disappears.
+
+This compares against the specific first sheet shown above, followed by an optimal plan for its remnants. Other first sheets with the same purchase count can have different outcomes. Nothing from the second job has to be made early.
+
+### How the reservation works
+
+For each board, the search assigns a subset of up to nine parts across the two jobs. A new board counts toward the first purchase only if it carries a first-job part. The search minimises first-job purchases, then total purchases, then total cuts, then maximises the longest final remnant. First-job parts come before second-job parts on each board. If both jobs share a board there must be a full separation between them. The program replays both stages and checks every leftover against the combined solution. Equal lengths keep their job labels. Only exact lengths are supported here. The fixed layout mode stays separate.
+
+Run `node reserve.cjs` to check the example, small cases and the nine-part limit. A separate enumerator tries each legal placement in job order, tracks every cut and compares the objectives for 15,001 cases. An additional limit case checks the returned plan without exhaustive enumeration. These constructed cases test correctness. They cannot estimate the fraction of customers who would save stock.
+
 
 ## The first piece is perfect. Why are we still short?
 

@@ -4,7 +4,7 @@
 <meta name="description" content="Replan a small woodworking cut list around a piece you already cut. Compare reuse and discard in your browser.">
 <title>Offcut Rescue · Workshop planner</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=pairs1">
+<link rel="stylesheet" href="style.css?v=reserve1">
 </head>
 <body>
 <header><div class="wrap head">
@@ -32,7 +32,7 @@
           <p class="hint">Kerf is the material lost with each cut.</p>
         </div>
         <div class="example"><p class="small">TRY A DIFFERENT JOB</p>
-          <div class="buttons"><button type="button" id="rack">Display rack</button><button type="button" id="frame">Picture frame</button></div>
+          <div class="buttons"><button type="button" id="rack">Display rack</button><button type="button" id="frame">Picture frame</button><button type="button" id="twoJobs">Two jobs</button></div>
         </div>
       </section>
       <div class="right">
@@ -88,6 +88,33 @@
     <div id="total"></div>
     <div id="ledger" class="ledger"></div>
   </section>
+  <details id="reserve" class="card">
+    <summary>04 &nbsp; Will the leftovers fit a second job?</summary>
+    <div class="reserveSetup">
+      <p>Keep the first job’s minimum purchase. Compare using its leftovers with moving parts now to reserve the right lengths. Both jobs use the same material, kerf and replacement length.</p>
+      <label for="later">Parts for the second job <span>mm</span></label>
+      <div class="reserveControls">
+        <input id="later" value="350, 400" maxlength="70" autocomplete="off" aria-describedby="laterHelp">
+        <button type="button" id="exampleJobs">Load 745 mm example</button>
+      </div>
+      <p class="hint" id="laterHelp">Separate lengths with commas. Up to nine parts across both jobs. The example replaces both lists.</p>
+    </div>
+    <p role="status" id="futureNote"></p>
+    <div id="reserveSheet" hidden>
+      <h2>Two jobs <span>· exact lengths in mm</span></h2>
+      <p id="reserveInput"></p>
+      <div id="choices"></div>
+      <p id="difference"></p>
+      <div class="reserveAction"><h3>Layout with stock reserved</h3>
+        <button type="button" class="dark" id="printBoth">Print both jobs</button>
+      </div>
+      <p class="hint">Use this layout instead of the first sheet. P labels belong to the first job, Q to the second. Keep each marked remnant intact until the second job.</p>
+      <table><thead><tr><th scope="col">Board</th><th scope="col">First job</th><th scope="col">Set aside</th><th scope="col">Second job</th><th scope="col">Left</th></tr></thead>
+      <tbody id="reserveRows"></tbody></table>
+      <p id="reserveCheck"></p>
+      <p class="hint">Exact measurements only. Recheck both pieces, kerf and clearances. The ±1 mm checks above apply only to the first sheet. Buy later stock only if that job goes ahead.</p>
+    </div>
+  </details>
   <details id="assume" class="card">
     <summary>How the planner checks a fit</summary>
     <p><b>Measured A2.</b> Enter both lengths to replace the assumption that the original board length was exact. Check the implied length against the original. A discrepancy can come from measurement, lost material or a different kerf. Resolve it before using the plan. The new length is used only for board A. The input list stays unchanged.</p>
@@ -101,5 +128,5 @@
   </details>
 </main>
 <footer class="wrap"><span>Offcut Rescue</span><span>Whole millimetres · Straight cuts · One material</span></footer>
-<script src="solver.js?v=pairs1"></script><script src="app.js?v=pairs1"></script>
+<script src="solver.js?v=reserve1"></script><script src="app.js?v=reserve1"></script>
 </body></html>

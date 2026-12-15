@@ -231,7 +231,13 @@ function render(){
     if(total!==check) throw Error('Length check failed. Reload the example.')
     el('total').textContent=boards(map.buy)+' · '+map.cuts+' more cut'+(map.cuts===1?'':'s')+' · '+map.longest+' mm longest leftover'
     el('ledger').textContent='Length check in mm ('+kerf+' per cut) · '+total+' in = '+sum(parts)+' parts + '+((map.cuts+1)*kerf)+' kerf (first cut included) + '+leftover+' left'+(reuse?'':' + '+actual+' discarded')
+    reserveInput={input:{stock,parts,kerf,fresh},actual,rest,policy:mode}
+    el('reserve').hidden=false
+    planAhead()
   }catch(err){
+    reserveInput=null
+    el('reserve').hidden=true
+    el('reserveSheet').hidden=true
     el('basis').hidden=true
     el('second').disabled=!paired
     el('mismatch').hidden=true
@@ -246,6 +252,8 @@ function render(){
 }
 function preset(name){
   paired=false
+  el('reserve').open=false
+  el('later').value='350, 400'
   fields.forEach((id,i)=>{el(id).value=jobs[name][i]})
   mode='keep'
   locked=false
@@ -303,6 +311,84 @@ function mismatch() {
   el('basis').focus({preventScroll:true})
 }
 el('mismatch').onclick=mismatch
-el('print').onclick=()=>window.print()
+
+// This comparison never replaces the single-job sheet or its sensitivity checks.
+let reserveInput
+function planAhead() {
+  const region=el('reserve'), note=el('futureNote'), sheet=el('reserveSheet')
+  sheet.hidden=true
+  note.textContent=''
+  if (!region.open || !reserveInput) return
+  if (locked) {
+    note.textContent='Return to the exact plan above to compare two jobs. The fixed layout is still selected.'
+    return
+  }
+  try {
+    const {input,actual,rest,policy}=reserveInput
+    const {parts,stock,kerf,fresh}=input
+    const later=parseList('later')
+    const {first,second,joint,rows,saved}=Offcut.reserve(input,actual,rest,policy,later)
+    const sum=values=>values.reduce((a,b)=>a+b,0)
+    const stockIn=actual+kerf+rest+sum(stock.slice(1))+joint.buy*fresh
+    const waste=policy==='keep'?0:actual
+    const loss=(joint.cuts+1)*kerf, left=sum(rows.map(b=>b.two.tail))
+    if (stockIn!==sum(parts)+sum(later)+loss+left+waste)
+      throw Error('Combined length check failed.')
+    el('reserveInput').textContent=(policy==='keep'?'Reuse':'Discard')+' A1 · A1 '+actual+' / A2 '+rest+
+      ' · Kerf '+kerf+' · New board '+fresh+' · First job '+parts.join(', ')+' · Second job '+later.join(', ')
+    const option=(label,now,after,cuts)=>'<div><b>'+label+'</b><strong>'+boards(now+after)+
+      '</strong>'+now+' now + '+after+' later · '+cuts+' more cut'+(cuts===1?'':'s')+'</div>'
+    el('choices').innerHTML=option('Follow first sheet',first.buy,second.buy,first.cuts+second.cuts)+
+      option('Reserve stock',joint.now,joint.buy-joint.now,joint.cuts)
+    const before=first.rows.filter(b=>b.tail).map(b=>b.id+' ('+b.tail+')')
+    const hold=rows.filter(b=>!b.future && b.late.length).map(b=>b.id+' ('+b.one.tail+')')
+    el('difference').textContent='First sheet leaves '+(before.join(', ')||'no material')+
+      '. '+(hold.length?'Reserve '+hold.join(', ')+' for job two.':'Job two uses only new boards.')
+    if (saved && later.length===2) {
+      const candidates=first.rows.filter(b=>later.some(v=>Offcut.fit(b.tail,v,1,kerf)))
+      const need=sum(later)+kerf
+      if (candidates.length===1 && candidates[0].tail<need) {
+        el('difference').textContent+=' Only '+candidates[0].id+' could supply either later part. The pair needs at least '+
+          later[0]+' + '+kerf+' + '+later[1]+' = '+need+' mm together.'
+      }
+    }
+    const line=(values,ids,label,cuts)=>ids.length?ids.map(i=>label+(i+1)+' · '+values[i]).join(' + ')+
+      '<small>'+cuts+' cut'+(cuts===1?'':'s')+'</small>':'—'
+    el('reserveRows').innerHTML=rows.map(b=>{
+      const keep=b.future?'Buy later':b.late.length?'<b>'+b.one.tail+'</b>':'—'
+      return '<tr><th scope="row">'+b.id+'<small>'+b.mm+' mm</small></th><td data-label="First job">'+
+        line(parts,b.early,'P',b.one.cuts)+'</td><td data-label="Set aside">'+keep+
+        '</td><td data-label="Second job">'+line(later,b.late,'Q',b.two.cuts)+
+        '</td><td data-label="Left">'+b.two.tail+'</td></tr>'
+    }).join('')
+    el('reserveCheck').textContent='Length check · '+stockIn+' in = '+sum(parts)+' first job + '+sum(later)+
+      ' second job + '+loss+' kerf (first cut included) + '+left+' left'+(waste?' + '+waste+' discarded':'')
+    note.textContent=saved?'Buy '+saved+' fewer board'+(saved===1?'':'s')+' across both jobs.':'Both plans buy the same number of boards.'
+    sheet.hidden=false
+  } catch (error) {
+    note.textContent=error.message
+  }
+}
+function twoJobs() {
+  preset('rack')
+  el('actual').value=745
+  el('later').value='350, 400'
+  el('reserve').open=true
+  render()
+  el('reserve').scrollIntoView({block:'start'})
+  el('reserve').querySelector('summary').focus({preventScroll:true})
+}
+el('reserve').addEventListener('toggle',planAhead)
+el('later').addEventListener('input',planAhead)
+el('exampleJobs').onclick=twoJobs
+el('printBoth').onclick=()=>{
+  if(el('reserveSheet').hidden) return
+  document.body.classList.add('bothJobs')
+  window.print()
+}
+window.addEventListener('afterprint',()=>document.body.classList.remove('bothJobs'))
+el('twoJobs').onclick=twoJobs
+el('print').onclick=()=>{document.body.classList.remove('bothJobs');window.print()}
 if (location.hash==='#two-pieces') mismatch()
+else if (location.hash==='#two-jobs') twoJobs()
 else render()

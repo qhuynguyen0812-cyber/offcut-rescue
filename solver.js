@@ -29,7 +29,7 @@ const Offcut = (() => {
     const room = k === 0 ? used < board.minimum : used <= board.minimum
     return room ? {cuts:count, tail:board.mm-used} : null
   }
-  function table(parts,kerf,fresh) {
+  function table(parts,kerf,fresh,today=parts.length) {
     const size = 1<<parts.length, full = size-1
     const weights=Array(size).fill(0), counts=Array(size).fill(0)
     for (let i=1;i<size;i++) {
@@ -39,7 +39,8 @@ const Offcut = (() => {
     }
     // Each state keeps the best plan for the still-needed subset.
     // Bellman order: fewer purchases, then fewer cuts, then longest remnant.
-    const zero={buy:0,cuts:0,longest:0}
+    const current = (1<<today)-1
+    const zero={now:0,buy:0,cuts:0,longest:0}
     const seed=Array(size).fill(null)
     seed[0]=zero
     function add(dp, board, bought) {
@@ -49,11 +50,13 @@ const Offcut = (() => {
         for(let take=mask;;take=(take-1)&mask) {
           const rest=dp[mask^take], f=fits[take]
           if (rest && f) {
+            const now=rest.now+Number(bought && (take & current)!==0)
             const buy=rest.buy+Number(bought && take!==0)
             const cuts=rest.cuts+f.cuts
             const longest=Math.max(rest.longest,bought&&!take ? 0 : f.tail)
-            if(!best || buy<best.buy || buy===best.buy && (cuts<best.cuts || cuts===best.cuts && longest>best.longest)) {
-              best= bought&&!take ? rest : {buy,cuts,longest,board,take,tail:f.tail,passes:f.cuts,next:rest}
+            if(!best || now<best.now || now===best.now && (buy<best.buy ||
+              buy===best.buy && (cuts<best.cuts || cuts===best.cuts && longest>best.longest))) {
+              best= bought&&!take ? rest : {now,buy,cuts,longest,board,take,tail:f.tail,passes:f.cuts,next:rest}
             }
           }
           if(!take) break
@@ -68,7 +71,7 @@ const Offcut = (() => {
       let state=dp
       for(let i=boards.length-1;i>=0;i--) state=add(state,boards[i],false)
       let step=state[full], n=0
-      const {buy,cuts,longest}=step, rows=[]
+      const {now,buy,cuts,longest}=step, rows=[]
       while(step.board) {
         const {board,take,passes,tail}=step
         const ids=parts.map((_,i)=>i).filter(i=>take & 1<<i)
@@ -78,11 +81,11 @@ const Offcut = (() => {
       // Keep identical parts numbered in the order shown on the sheet.
       const spare=new Set(parts.keys())
       for (const row of rows) row.ids=row.ids.map(id=>{
-        const match=parts.findIndex((len,j)=>spare.has(j)&&len===parts[id])
+        const match=parts.findIndex((len,j)=>spare.has(j)&&len===parts[id]&&(j<today)===(id<today))
         spare.delete(match)
         return match
       })
-      return {buy,cuts,longest,rows}
+      return today===parts.length ? {buy,cuts,longest,rows} : {now,buy,cuts,longest,rows}
     }
     return plan
   }
@@ -161,6 +164,43 @@ const Offcut = (() => {
     }
     return {max, measure:mm=>solve(mm,false), fixed:mm=>solve(mm,true), audit, compare, measured}
   }
-  return {prepare,fit}
+  // Compare committing the first sheet with reserving stock for a known second job.
+  // Always keep the minimum first-job purchase count. Both jobs are exact-length.
+  function reserve(input, actual, rest, policy, later) {
+    const {parts,kerf,fresh,stock}=input
+    if (!Array.isArray(later) || !later.length || later.length+parts.length>9)
+      throw Error('Enter at least one part for the second job. Both jobs together can have up to nine parts.')
+    if (!['keep','discard'].includes(policy)) throw Error('Unknown reuse policy.')
+    validate(input)
+    validate({stock,parts:later,kerf,fresh})
+    if (!Number.isInteger(actual) || !Number.isInteger(rest) || actual<1 || rest<0 || actual+rest+kerf>99999)
+      throw Error('Check both measured lengths.')
+    const boards=stock.slice(1).map((mm,i)=>({id:String.fromCharCode(66+i),mm}))
+    if(rest) boards.unshift({id:'A2',mm:rest})
+    if(policy==='keep') boards.unshift({id:'A1',mm:actual})
+    const first=table(parts,kerf,fresh)(boards)
+    const remnants=first.rows.filter(b=>b.tail).map(b=>({mm:b.tail,id:b.id.startsWith('New ')?'Earlier '+b.id.slice(4):b.id}))
+    const second=table(later,kerf,fresh)(remnants)
+    const all=parts.concat(later)
+    const joint=table(all,kerf,fresh,parts.length)(boards)
+    const saved=first.buy+second.buy-joint.buy
+    if (joint.now!==first.buy || saved<0) throw Error('Purchase comparison failed.')
+    let next=0, now=0
+    const rows=joint.rows.map(b=>{
+      const early=b.ids.filter(i=>i<parts.length)
+      const late=b.ids.filter(i=>i>=parts.length).map(i=>i-parts.length)
+      const stage=(length,values,ids)=>fit(length,ids.reduce((n,i)=>n+values[i],0),ids.length,kerf)
+      const one=stage(b.mm,parts,early)
+      const two=one && stage(one.tail,later,late)
+      if (!two || one.cuts+two.cuts!==b.passes || two.tail!==b.tail)
+        throw Error('The second job does not fit the reserved length.')
+      const isNew=b.id.startsWith('New ')
+      const future=isNew && !early.length
+      const id=future ? 'Later '+(++next) : isNew ? 'New '+(++now) : b.id
+      return {id,mm:b.mm,future,early,late,one,two}
+    })
+    return {first,second,joint,rows,saved}
+  }
+  return {prepare,fit,reserve}
 })()
 if(typeof module!=='undefined') module.exports=Offcut
