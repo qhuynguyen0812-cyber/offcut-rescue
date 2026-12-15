@@ -166,7 +166,7 @@ const Offcut = (() => {
   }
   // Compare committing the first sheet with reserving stock for a known second job.
   // Always keep the minimum first-job purchase count. Both jobs are exact-length.
-  function reserve(input, actual, rest, policy, later) {
+  function planJobs(input, actual, rest, policy, later, limits) {
     const {parts,kerf,fresh,stock}=input
     if (!Array.isArray(later) || !later.length || later.length+parts.length>9)
       throw Error('Enter at least one part for the second job. Both jobs together can have up to nine parts.')
@@ -178,13 +178,15 @@ const Offcut = (() => {
     const boards=stock.slice(1).map((mm,i)=>({id:String.fromCharCode(66+i),mm}))
     if(rest) boards.unshift({id:'A2',mm:rest})
     if(policy==='keep') boards.unshift({id:'A1',mm:actual})
+    if (limits) for (const board of boards)
+      if (Object.hasOwn(limits,board.id)) board.minimum=limits[board.id]
     const first=table(parts,kerf,fresh)(boards)
     const remnants=first.rows.filter(b=>b.tail).map(b=>({mm:b.tail,id:b.id.startsWith('New ')?'Earlier '+b.id.slice(4):b.id}))
-    const second=table(later,kerf,fresh)(remnants)
+    const second=limits ? null : table(later,kerf,fresh)(remnants)
     const all=parts.concat(later)
     const joint=table(all,kerf,fresh,parts.length)(boards)
-    const saved=first.buy+second.buy-joint.buy
-    if (joint.now!==first.buy || saved<0) throw Error('Purchase comparison failed.')
+    const saved=limits ? null : first.buy+second.buy-joint.buy
+    if (joint.now!==first.buy || (!limits && saved<0)) throw Error('Purchase comparison failed.')
     let next=0, now=0
     const rows=joint.rows.map(b=>{
       const early=b.ids.filter(i=>i<parts.length)
@@ -199,8 +201,54 @@ const Offcut = (() => {
       const id=future ? 'Later '+(++next) : isNew ? 'New '+(++now) : b.id
       return {id,mm:b.mm,future,early,late,one,two}
     })
-    return {first,second,joint,rows,saved}
+    return limits ? {joint,rows} : {first,second,joint,rows,saved}
   }
-  return {prepare,fit,reserve}
+  // Hold both assignments and both cut counts fixed, remeasuring only A1/A2.
+  // Stop at the earliest failing stage on each affected board.
+  function replayPair(input, later, rows, a1, a2) {
+    const failed = []
+    for (const b of rows) {
+      if (b.id !== 'A1' && b.id !== 'A2') continue
+      let length = b.id === 'A1' ? a1 : a2
+      for (const [job, ids, parts, stage] of [[1,b.early,input.parts,b.one],[2,b.late,later,b.two]]) {
+        const total = ids.reduce((sum,id)=>sum+parts[id],0)
+        const f = fit(length,total,ids.length,input.kerf)
+        if (!f || f.cuts !== stage.cuts) {
+          failed.push({board:b.id, job, length})
+          break
+        }
+        length = f.tail
+      }
+    }
+    return failed
+  }
+
+  function checkReservation(input, actual, rest, policy, later, separate) {
+    const exact = reserve(input,actual,rest,policy,later)
+    const max = input.stock[0]-input.kerf
+    if (!separate && actual+rest !== max) throw Error('Calculated A2 does not match board A.')
+    const readings = []
+    for(let a=actual-1;a<=actual+1;a++) {
+      for(const b of separate ? [rest-1,rest,rest+1] : [max-a]) {
+        if (a < 1 || b < 0 || a+b+input.kerf>99999) continue
+        const failed = replayPair(input,later,exact.rows,a,b)
+        readings.push({a,b,failed})
+      }
+    }
+    if (!readings.some(t=>t.failed.length)) return {exact,readings,stable:null}
+    const limits = {}
+    for (const [id,field] of [['A1','a'],['A2','b']]) {
+      const values = readings.map(p=>p[field])
+      if (Math.min(...values) !== Math.max(...values)) limits[id]=Math.min(...values)
+    }
+    const stable = planJobs(input,actual,rest,policy,later,limits)
+    if (readings.some(r=>replayPair(input,later,stable.rows,r.a,r.b).length))
+      throw Error('Reservation check failed. Remeasure both pieces.')
+    return {exact,readings,stable}
+  }
+  function reserve(input, actual, rest, policy, later) {
+    return planJobs(input,actual,rest,policy,later,null)
+  }
+  return {prepare,fit,reserve,checkReservation}
 })()
 if(typeof module!=='undefined') module.exports=Offcut

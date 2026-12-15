@@ -2,11 +2,25 @@
 
 **A 620 mm rail came out at 605. Can you still finish the job with the boards you have?**
 
-[Plan two jobs from the same stock](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-jobs) · [See why a perfect first cut can still cost a board](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-pieces) · [Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
+[Try the 1 mm test](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#tail-727) · [Plan two jobs from the same stock](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-jobs) · [See why a perfect first cut can still cost a board](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-pieces) · [Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
 
 Offcut Rescue replans a small cut list after the first piece has already been separated. It compares the minimum number of new boards with that piece available and with it set aside. Both plans keep the other half. The printed sheet labels the sources, parts and leftovers so the next person can check the plan.
 
 ![The 605 mm piece becomes the 590 mm rail, and board B supplies the original 620 mm rail.](images/rescue.png)
+
+## Would you buy the spare board?
+
+[Start with 727 mm](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#tail-727). Job one takes 374 mm from A1 and loses 3 mm to the cut. That leaves exactly 350 mm for job two. Read the three rows under **Both jobs**, then choose **Use one layout for both jobs**. You can print either plan with its measurement check.
+
+| A1 entered | Exact plan, boards / further cuts | Exact layout still fits | One layout for all readings, boards / further cuts |
+| --- | ---: | ---: | ---: |
+| [727 mm](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#tail-727) | 1 / 5 | 1 of 3 | 2 / 6 |
+| [745 mm](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-jobs) | 1 / 6 | 3 of 3 | 1 / 6 |
+| [753 mm](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#tail-753) | 1 / 5 | 1 of 3 | 1 / 6 |
+
+Boards are new purchases across both orders. Each example varies A1 by ±1 mm, recalculates A2 and keeps all part sizes fixed. At 726 mm the first job succeeds but its 349 mm tail is too short. At 728 mm the 351 mm tail leaves only 1 mm to trim with a 3 mm kerf. Remeasuring can settle whether the saving is available. The extra board is the cost of committing to one layout in advance.
+
+At 753 mm the two later parts fit end to end with one cut. Splitting them across boards costs one additional cut and preserves the purchase count throughout the range. At 745 mm the original reservation already covers the range, so there is no switch to make.
 
 ## Why keep two shorter pieces?
 
@@ -23,7 +37,9 @@ This compares against the specific first sheet shown above, followed by an optim
 
 ### How the reservation works
 
-For each board, the search assigns a subset of up to nine parts across the two jobs. A new board counts toward the first purchase only if it carries a first-job part. The search minimises first-job purchases, then total purchases, then total cuts, then maximises the longest final remnant. First-job parts come before second-job parts on each board. If both jobs share a board there must be a full separation between them. The program replays both stages and checks every leftover against the combined solution. Equal lengths keep their job labels. Only exact lengths are supported here. The fixed layout mode stays separate.
+For each board, the search assigns a subset of up to nine parts across the two jobs. A new board counts toward the first purchase only if it carries a first-job part. The search minimises first-job purchases, then total purchases, then total cuts, then maximises the longest final remnant. First-job parts come before second-job parts on each board. If both jobs share a board there must be a full separation between them. The program replays both stages and checks every leftover against the combined solution. Equal lengths keep their job labels. The first comparison uses the entered lengths. The planner then replays the same part IDs and cut counts at each valid reading, recording the first failing stage per board. If a layout fails, the alternative applies the same priorities to layouts that work at every reading. Its tie breaker uses the entered lengths. If you measured A2 separately the grid varies both pieces independently. The test covers whole millimetres with a fixed kerf and unchanged stock elsewhere. It does not predict measurement error.
+
+Run [`node both.cjs`](both.cjs) with Node.js 22+. An independent search places parts into all physical remainders in parallel and checks both stages. It tested 4,610 small constructed cases across 23,190 readings, including zero kerf and the 99,999 mm boundary. The script also checks the three examples above.
 
 Run `node reserve.cjs` to check the example, small cases and the nine-part limit. A separate enumerator tries each legal placement in job order, tracks every cut and compares the objectives for 15,001 cases. An additional limit case checks the returned plan without exhaustive enumeration. These constructed cases test correctness. They cannot estimate the fraction of customers who would save stock.
 

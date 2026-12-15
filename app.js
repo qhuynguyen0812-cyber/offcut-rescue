@@ -124,6 +124,7 @@ function parseList(id){
   return list.map(Number)
 }
 function render(){
+  reserveFixed=false
   try {
     const stock=parseList('stock'),parts=parseList('parts')
     const kerf=el('kerf').valueAsNumber, fresh=el('fresh').valueAsNumber
@@ -313,7 +314,7 @@ function mismatch() {
 el('mismatch').onclick=mismatch
 
 // This comparison never replaces the single-job sheet or its sensitivity checks.
-let reserveInput
+let reserveInput, reserveFixed=false
 function planAhead() {
   const region=el('reserve'), note=el('futureNote'), sheet=el('reserveSheet')
   sheet.hidden=true
@@ -327,7 +328,55 @@ function planAhead() {
     const {input,actual,rest,policy}=reserveInput
     const {parts,stock,kerf,fresh}=input
     const later=parseList('later')
-    const {first,second,joint,rows,saved}=Offcut.reserve(input,actual,rest,policy,later)
+    const {exact,stable,readings}=Offcut.checkReservation(input,actual,rest,policy,later,paired)
+    const {first,second,saved}=exact
+    const safe=reserveFixed && !!stable
+    const {joint,rows}=safe ? stable : exact
+    const fitCount=readings.filter(r=>!r.failed.length).length
+    const across=readings.length
+    const grid=el('jobChecks')
+    grid.classList.toggle('risk',!!stable && !safe)
+    const scope=paired?'A1 and A2 vary independently':'A2 follows A1'
+    el('reserveMode').textContent=safe?'one layout · ±1 mm':'exact lengths in mm'
+    el('jobTitle').textContent='Both jobs · ±1 mm · '+scope
+    const problems=readings.filter(r=>r.failed.length)
+    const causes=problems.flatMap(r=>r.failed.map(f=>f.job))
+    const stage=causes.length && causes.every(v=>v===2) ? ' Job one still fits. Check the stock saved for job two.' : ''
+    const text=safe?'This layout fits all '+across+' readings. Check actual tails before the next job.':
+      'This layout fits '+fitCount+' of '+across+' readings.'+stage
+    el('jobSummary').textContent=text
+    // Explain the first failing stage using the same full-kerf rule as fit().
+    function explain({board,job,length}) {
+      const row=exact.rows.find(b=>b.id===board)
+      const ids=job===1?row.early:row.late
+      const lengths=job===1?parts:later
+      const needed=ids.reduce((mm,i)=>mm+lengths[i],0)+(ids.length-1)*kerf
+      const gap=length-needed
+      const why=gap<0 ? -gap+' mm short' :
+        gap>0 && gap<kerf ? gap+' mm trim needs '+kerf+' mm' :
+        gap===0 ? 'exact fit drops a cut' : 'needs another cut'
+      return 'Job '+job+' · '+board+' has '+length+' mm ('+why+')'
+    }
+    const labels=readings.map(r=>{
+      const failed=safe?[]:r.failed
+      const label=failed.map(explain).join(', ')
+      return '<div class="'+(label?'miss':'pass')+'"><b>'+r.a+' / '+r.b+'</b><span>'+
+        (label?'Replan '+label:'Fits')+'</span></div>'
+    })
+    el('jobReadings').innerHTML=labels.join('')
+    el('reserveSwitch').hidden=!stable
+    if (stable) {
+      const delta=stable.joint.cuts-exact.joint.cuts
+      const count=delta===0?'same cut count':Math.abs(delta)+(delta>0?' more':' fewer')+' cut'+(Math.abs(delta)===1?'':'s')
+      const more=stable.joint.buy-exact.joint.buy
+      const purchases=more===0?'Same board count':Math.abs(more)+(more>0?' more':' fewer')+' board'+(Math.abs(more)===1?'':'s')
+      el('jobTrade').textContent=purchases+', '+count+' for one layout across all readings.'
+      el('reserveLock').textContent=safe?'Show exact lengths':'Use one layout for both jobs'
+    }
+    const discrepancy=actual+kerf+rest-stock[0]
+    el('jobMismatch').hidden=!discrepancy
+    el('jobMismatch').textContent=discrepancy?'Recheck board A. The measured pieces and kerf total '+
+      (actual+kerf+rest)+' mm, versus '+stock[0]+' mm listed.':''
     const sum=values=>values.reduce((a,b)=>a+b,0)
     const stockIn=actual+kerf+rest+sum(stock.slice(1))+joint.buy*fresh
     const waste=policy==='keep'?0:actual
@@ -338,18 +387,22 @@ function planAhead() {
       ' · Kerf '+kerf+' · New board '+fresh+' · First job '+parts.join(', ')+' · Second job '+later.join(', ')
     const option=(label,now,after,cuts)=>'<div><b>'+label+'</b><strong>'+boards(now+after)+
       '</strong>'+now+' now + '+after+' later · '+cuts+' more cut'+(cuts===1?'':'s')+'</div>'
-    el('choices').innerHTML=option('Follow first sheet',first.buy,second.buy,first.cuts+second.cuts)+
-      option('Reserve stock',joint.now,joint.buy-joint.now,joint.cuts)
+    el('choices').innerHTML=(safe ?
+      option('Exact reservation',exact.joint.now,exact.joint.buy-exact.joint.now,exact.joint.cuts) :
+      option('Follow first sheet',first.buy,second.buy,first.cuts+second.cuts))+
+      option(safe?'One layout · ±1 mm':'Reserve stock',joint.now,joint.buy-joint.now,joint.cuts)
     const before=first.rows.filter(b=>b.tail).map(b=>b.id+' ('+b.tail+')')
     const hold=rows.filter(b=>!b.future && b.late.length).map(b=>b.id+' ('+b.one.tail+')')
     el('difference').textContent='First sheet leaves '+(before.join(', ')||'no material')+
       '. '+(hold.length?'Reserve '+hold.join(', ')+' for job two.':'Job two uses only new boards.')
-    if (saved && later.length===2) {
+    if (safe) el('difference').textContent=hold.length?'At the entered lengths, reserve '+hold.join(', ')+' for job two.':'Job two uses only new boards.'
+    if (!safe && saved && later.length===2) {
       const candidates=first.rows.filter(b=>later.some(v=>Offcut.fit(b.tail,v,1,kerf)))
       const need=sum(later)+kerf
-      if (candidates.length===1 && candidates[0].tail<need) {
-        el('difference').textContent+=' Only '+candidates[0].id+' could supply either later part. The pair needs at least '+
-          later[0]+' + '+kerf+' + '+later[1]+' = '+need+' mm together.'
+      if (candidates.length===1 && candidates[0].tail<need &&
+          later.every(v=>Offcut.fit(candidates[0].tail,v,1,kerf))) {
+        el('difference').textContent+=' On the first sheet, only '+candidates[0].id+' fits either part alone. Together they need at least '+
+          later[0]+' + '+kerf+' + '+later[1]+' = '+need+' mm.'
       }
     }
     const line=(values,ids,label,cuts)=>ids.length?ids.map(i=>label+(i+1)+' · '+values[i]).join(' + ')+
@@ -363,15 +416,18 @@ function planAhead() {
     }).join('')
     el('reserveCheck').textContent='Length check · '+stockIn+' in = '+sum(parts)+' first job + '+sum(later)+
       ' second job + '+loss+' kerf (first cut included) + '+left+' left'+(waste?' + '+waste+' discarded':'')
-    note.textContent=saved?'Buy '+saved+' fewer board'+(saved===1?'':'s')+' across both jobs.':'Both plans buy the same number of boards.'
+    note.textContent=safe?'One layout for both jobs · '+boards(joint.buy)+'.':saved?'Buy '+saved+' fewer board'+(saved===1?'':'s')+' across both jobs.':'Both plans buy the same number of boards.'
+    if (!safe && stable && saved) {
+      note.textContent='At the entered lengths, save '+saved+' board'+(saved===1?'':'s')+'. Recheck before buying.'
+    }
     sheet.hidden=false
   } catch (error) {
     note.textContent=error.message
   }
 }
-function twoJobs() {
+function twoJobs(mm=745) {
   preset('rack')
-  el('actual').value=745
+  el('actual').value=mm
   el('later').value='350, 400'
   el('reserve').open=true
   render()
@@ -379,16 +435,21 @@ function twoJobs() {
   el('reserve').querySelector('summary').focus({preventScroll:true})
 }
 el('reserve').addEventListener('toggle',planAhead)
-el('later').addEventListener('input',planAhead)
-el('exampleJobs').onclick=twoJobs
+el('later').addEventListener('input',()=>{reserveFixed=false;planAhead()})
+el('reserveLock').onclick=()=>{reserveFixed=!reserveFixed;planAhead()}
+el('exampleJobs').onclick=()=>twoJobs()
+el('tightJobs').onclick=()=>twoJobs(727)
+el('edgeJobs').onclick=()=>twoJobs(753)
 el('printBoth').onclick=()=>{
   if(el('reserveSheet').hidden) return
   document.body.classList.add('bothJobs')
   window.print()
 }
 window.addEventListener('afterprint',()=>document.body.classList.remove('bothJobs'))
-el('twoJobs').onclick=twoJobs
+el('twoJobs').onclick=()=>twoJobs()
 el('print').onclick=()=>{document.body.classList.remove('bothJobs');window.print()}
 if (location.hash==='#two-pieces') mismatch()
 else if (location.hash==='#two-jobs') twoJobs()
+else if (location.hash==='#tail-727') twoJobs(727)
+else if (location.hash==='#tail-753') twoJobs(753)
 else render()

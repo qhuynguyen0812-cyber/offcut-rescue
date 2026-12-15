@@ -280,3 +280,33 @@ footer span:first-child{font-weight:750}
 }
 #reserveSheet p{max-width:none}
 #reserveSheet .hint{margin:9px 0}
+
+#jobChecks{margin:14px 0 16px;padding:14px;background:#e6f2e9;border-radius:10px}
+#jobChecks.risk{background:#fff0df}
+#jobTitle{font-size:17px}
+#jobSummary,#jobMismatch{margin:5px 0}
+#jobMismatch{color:#783418;font-weight:600}
+#jobReadings{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px;font-variant-numeric:tabular-nums}
+#jobReadings div{padding:8px 11px;background:#fffefa;border-radius:6px;color:#174f3e}
+#jobReadings .miss{color:#873611}
+#jobReadings b,#jobReadings span{display:block}
+#jobReadings span,#jobTrade{font-size:14px}
+#reserveSwitch{margin-top:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#reserve .jobTrials{justify-content:flex-start;flex-wrap:wrap;margin-bottom:12px}
+#jobChecks .hint{margin:5px 0}
+@media screen and (max-width:600px){
+ #jobReadings{grid-template-columns:1fr}
+ #jobReadings div{display:grid;grid-template-columns:minmax(76px,auto) 1fr;gap:10px;align-items:baseline;font-size:14px}
+ #jobChecks{padding:10px}
+ #jobReadings div{padding:6px}
+ #reserveSwitch button{width:100%}
+}
+@media print{
+ #jobChecks{padding:6px;margin:5px 0;break-inside:avoid}
+ #jobReadings div{padding:3px 6px}
+ #jobChecks,#jobChecks span,#jobChecks .hint{font-size:9pt}
+ #jobTitle{font-size:11pt}
+ #reserveSwitch{margin-top:4px}
+ #reserveLock{display:none}
+ #reserve .reserveAction h3{margin:5px 0}
+}

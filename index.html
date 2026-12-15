@@ -4,7 +4,7 @@
 <meta name="description" content="Replan a small woodworking cut list around a piece you already cut. Compare reuse and discard in your browser.">
 <title>Offcut Rescue · Workshop planner</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="style.css?v=reserve1">
+<link rel="stylesheet" href="style.css?v=both3">
 </head>
 <body>
 <header><div class="wrap head">
@@ -91,20 +91,33 @@
   <details id="reserve" class="card">
     <summary>04 &nbsp; Will the leftovers fit a second job?</summary>
     <div class="reserveSetup">
-      <p>Keep the first job’s minimum purchase. Compare using its leftovers with moving parts now to reserve the right lengths. Both jobs use the same material, kerf and replacement length.</p>
+      <p>Compare the first sheet with a plan that sets aside stock for a second order. Check how a 1 mm change affects both jobs before buying. Both jobs use the same material, kerf and replacement length.</p>
       <label for="later">Parts for the second job <span>mm</span></label>
       <div class="reserveControls">
         <input id="later" value="350, 400" maxlength="70" autocomplete="off" aria-describedby="laterHelp">
         <button type="button" id="exampleJobs">Load 745 mm example</button>
       </div>
-      <p class="hint" id="laterHelp">Separate lengths with commas. Up to nine parts across both jobs. The example replaces both lists.</p>
+      <p class="hint" id="laterHelp">Separate lengths with commas. Up to nine parts across both jobs. Examples replace both lists.</p>
+      <div class="buttons jobTrials"><button type="button" id="tightJobs">727 mm · A board at risk</button>
+        <button type="button" id="edgeJobs">753 mm · One extra cut</button></div>
     </div>
     <p role="status" id="futureNote"></p>
     <div id="reserveSheet" hidden>
-      <h2>Two jobs <span>· exact lengths in mm</span></h2>
+      <h2>Two jobs · <span id="reserveMode">exact lengths in mm</span></h2>
       <p id="reserveInput"></p>
       <div id="choices"></div>
       <p id="difference"></p>
+      <div id="jobChecks">
+        <strong id="jobTitle"></strong>
+        <p id="jobSummary" role="status"></p>
+        <p id="jobMismatch" hidden></p>
+        <div class="hint">A1 / A2 in mm · Same part assignments and cut counts</div>
+        <div id="jobReadings"></div>
+        <div id="reserveSwitch" hidden>
+          <span id="jobTrade"></span>
+          <button type="button" id="reserveLock" aria-describedby="jobTrade" class="dark">Use one layout for both jobs</button>
+        </div>
+      </div>
       <div class="reserveAction"><h3>Layout with stock reserved</h3>
         <button type="button" class="dark" id="printBoth">Print both jobs</button>
       </div>
@@ -112,7 +125,7 @@
       <table><thead><tr><th scope="col">Board</th><th scope="col">First job</th><th scope="col">Set aside</th><th scope="col">Second job</th><th scope="col">Left</th></tr></thead>
       <tbody id="reserveRows"></tbody></table>
       <p id="reserveCheck"></p>
-      <p class="hint">Exact measurements only. Recheck both pieces, kerf and clearances. The ±1 mm checks above apply only to the first sheet. Buy later stock only if that job goes ahead.</p>
+      <p class="hint">The table shows lengths at the entered readings. Recheck both pieces, kerf and clearances before using it. Buy later stock only if that job goes ahead.</p>
     </div>
   </details>
   <details id="assume" class="card">
@@ -124,9 +137,10 @@
     <p>Use up to 8 boards and 9 parts of the same material and cross-section. Enter whole millimetres. The first cut has already split board A into measured piece A1 and remainder A2. Check A2 against the real board. All other boards are intact.</p>
     <p>A part ending exactly at the edge needs no final cut. Every other cut consumes a full kerf. With a 3 mm kerf, a 590 mm requirement fits a 590 mm or 593 mm piece. A 591 mm or 592 mm piece would need another finishing method. The planner excludes partial kerfs, sanding, joins, defects, angles and clamping allowances.</p>
     <p>The solver tries every subset of remaining parts on each board. It minimises new boards first, then future cuts, then keeps the longest single leftover. It assumes unlimited identical replacement boards. Compare with discarding only A1. A2 is kept in both cases.</p>
+    <p><b>Two jobs.</b> The check replays both stages with the same parts and cut counts. A failed reading identifies the earliest stage that needs replanning on each affected board. One layout minimises purchases now, then total purchases and cuts across all valid readings. The displayed leftovers use the entered lengths. These readings are examples of measurement variation, not probabilities.</p>
     <p>Planning estimates only. Verify dimensions and practical clearances before using a plan. No information is uploaded or stored.</p>
   </details>
 </main>
 <footer class="wrap"><span>Offcut Rescue</span><span>Whole millimetres · Straight cuts · One material</span></footer>
-<script src="solver.js?v=reserve1"></script><script src="app.js?v=reserve1"></script>
+<script src="solver.js?v=both3"></script><script src="app.js?v=both3"></script>
 </body></html>
