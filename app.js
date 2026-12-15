@@ -9,21 +9,62 @@ const boards=n=>n+' new board'+(n===1?'':'s')
 const part=i=>'P'+(i+1)
 let mode='keep',lastKey,engine,locked=false
 
-function showCheck(readings, exact, fixed, actual) {
+function showMoves(actual, sheet, savings, parts) {
+  const detail = el('moves')
+  detail.open = false
+  detail.hidden = locked || !savings.length
+  el('movesBody').replaceChildren()
+  if (detail.hidden) return
+  const origin = (map,i) => map.rows.find(board=>board.ids.includes(i)).id
+  for (const {mm,rest,best} of savings) {
+    const box = document.createElement('table')
+    const caption = box.createCaption()
+    caption.textContent = 'If A1 is '+mm+' mm and A2 is '+rest+' mm'
+    const header = box.createTHead().insertRow()
+    for (const value of ['Part',actual+' mm',mm+' mm']) {
+      const cell = document.createElement('th')
+      cell.scope = 'col'
+      cell.textContent = value
+      header.append(cell)
+    }
+    const body = box.createTBody()
+    function line(label,before,after) {
+      const row = body.insertRow()
+      const key = document.createElement('th')
+      key.scope = 'row'
+      key.textContent = label
+      row.append(key)
+      row.insertCell().textContent = before
+      row.insertCell().textContent = after
+      if (before!==after) row.className = 'changed'
+    }
+    parts.forEach((value,i)=>line(part(i)+' · '+value+' mm',origin(sheet,i),origin(best,i)))
+    line('New boards',sheet.buy,best.buy)
+    line('Cuts left',sheet.cuts,best.cuts)
+    el('movesBody').append(box)
+  }
+}
+
+function showCheck(readings, exact, fixed, actual, savings, parts) {
   const fails = readings.some(row=>row.failed.length)
-  const sameCount = readings.every(row=>row.n===exact.buy)
-  const title = locked ? 'One layout for ±1 mm' : '±1 mm check'
+  const sameCount = readings.every(row=>row.best.buy===exact.buy)
+  const review = savings.length > 0 && !locked
+  const title = locked ? 'One layout for ±1 mm' : review ? 'Remeasure before buying' : '±1 mm check'
   const desc = readings.length===1 ? 'Only one valid reading.'
     : locked ? 'Same parts and cut counts at every reading. Leftovers shown at '+actual+' mm.'
+    : review ? (fails ? 'The map changes. ' : 'This sheet still fits. ')+
+      'A different layout needs fewer boards if A1 measures '+savings.map(row=>row.mm).join(' or ')+' mm. Check A2 too.'
     : fails ? (sameCount ? 'Same purchase count, but the map changes.' : 'A 1 mm change affects purchases. Recheck the length.')
     : 'This layout fits all shown readings.'
-  el('check').className = fails && !locked ? 'sensitive' : ''
+  showMoves(actual, exact, savings, parts)
+  el('check').className = (fails || review) && !locked ? 'sensitive' : ''
   el('checkText').textContent = desc
   el('checkTitle').textContent = title
   el('numbers').innerHTML = readings.map(row=>{
     const report = locked || !row.failed.length ? 'Fits' : 'Replan '+row.failed.join(' + ')
+    const count = locked ? fixed.buy : row.best.buy
     return '<div class="'+(row.mm===actual?'now':'')+'"><strong>'+row.mm+' mm</strong>'+
-      '<span>'+(locked?fixed.buy:row.n)+' new</span><small>'+report+'</small></div>'
+      '<span>'+(review ? 'Best · ' : '')+count+' new</span><small>'+report+'</small></div>'
   }).join('')
   el('switcher').hidden = !fails
   if (!fails) return
@@ -54,11 +95,8 @@ function render(){
     el('end').textContent=engine.max+' mm'
     el('actual').max=engine.max
     el('goal').textContent='Aim '+parts[0]+' mm'
-    const exact=engine.measure(actual)
+    const {exact, readings, savings}=engine.compare(actual,mode)
     el('slider').value=actual
-    const readings=engine.audit(actual,exact[mode]).map(row=>({
-      ...row, n:(row.mm===actual?exact:engine.measure(row.mm))[mode].buy
-    }))
     const needsPlan=readings.some(row=>row.failed.length)
     const fixed=needsPlan ? engine.fixed(actual) : null
     if (!needsPlan) locked=false
@@ -66,7 +104,8 @@ function render(){
       throw Error('Layout check failed. Verify the measurements before continuing.')
     const {rest,keep,discard,saved}=locked ? fixed : exact
     const map=(locked ? fixed : exact)[mode],reuse=mode==='keep'
-    showCheck(readings,exact[mode],fixed?.[mode],actual)
+    showCheck(readings,exact[mode],fixed?.[mode],actual,savings,parts)
+    el('recheck').setAttribute('aria-pressed',actual===591 && reuse)
     el('boundary').hidden = key!==JSON.stringify([[1000,1000],[620,590,374,374],3,1000])
     el('boundary').setAttribute('aria-pressed',actual===751 && reuse)
     const first=keep.rows[0]
@@ -91,6 +130,7 @@ function render(){
     if(near) message+=' A '+(actual-near)+' mm trim to '+near+' is narrower than the '+kerf+' mm kerf.'
     if(!reuse)message='Set aside the '+actual+' mm piece.'+(rest?' Keep the remainder of board A.':'')
     if(locked)message+=' This plan keeps the same layout across the readings below.'
+    else if(savings.length)message+=' Remeasure before buying. See the comparison below.'
     const headline=!reuse?boards(discard.buy)+' if discarded':saved?'Save '+(saved===1?'one board':saved+' boards'):keep.buy===0?'No new board needed':boards(keep.buy)+' needed'
     el('result').className='result '+(!reuse||keep.buy?'caution':'')
     el('result').innerHTML='<div><div class="small">'+offset+' &nbsp; / &nbsp; '+(reuse?'REUSE':'DISCARD')+(locked?' · ±1 MM':'')+'</div><h3>'+headline+'</h3><p>'+message+'</p></div><div class="compare"><div>Discard A1 <strong>'+discard.buy+'</strong></div><div>Reuse A1 <strong>'+keep.buy+'</strong></div><small>New boards required</small></div>'
@@ -146,6 +186,15 @@ el('reset').onclick=el('rack').onclick=()=>preset('rack')
 el('frame').onclick=()=>preset('frame')
 el('use').onclick=()=>{mode='keep';locked=false;render()}
 el('toss').onclick=()=>{mode='discard';locked=false;render()}
+el('recheck').onclick=()=>{
+  el('actual').value=591
+  mode='keep'
+  locked=false
+  render()
+  el('moves').open=true
+  el('check').scrollIntoView({block:'center'})
+  el('moves').querySelector('summary').focus({preventScroll:true})
+}
 el('boundary').onclick=()=>{
   el('actual').value=751
   mode='keep'

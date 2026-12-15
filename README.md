@@ -2,15 +2,29 @@
 
 **A 620 mm rail came out at 605. Can you still finish the job with the boards you have?**
 
-[Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
+[Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
 
 Offcut Rescue replans a small cut list after the first piece has already been separated. It compares the minimum number of new boards with that piece available and with it set aside. Both plans keep the other half. The printed sheet labels the sources, parts and leftovers so the next person can check the plan.
 
 ![The 605 mm piece becomes the 590 mm rail, and board B supplies the original 620 mm rail.](images/rescue.png)
 
+## When a working sheet costs more
+
+Select **591 mm · Can you buy less?** under the [cutting map](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#planner). The sheet works at all three readings. It still calls for an extra board. Open the comparison to trace P2, the 590 mm rail.
+
+| A1 reading | A2 remaining | P2 comes from | Minimum new boards |
+| ---: | ---: | --- | ---: |
+| 590 mm | 407 mm | A1, already the right length | 0 |
+| **591 mm** | **406 mm** | **New 1** | **1** |
+| 592 mm | 405 mm | New 1 | 1 |
+
+At 591 mm the required trim would be narrower than the 3 mm kerf. Remeasure both pieces. If the reading really is 591, keep the current sheet. If it is 590, enter the corrected length to recalculate. Previewing another reading never changes the measurement or sends the alternative assignments to the printer.
+
+The old green status checked whether a map still fit. An independent search found **18 of the 997** starter readings where that answer was yes but a neighbouring measurement could reduce the purchase with A1 retained. Discarding A1 gave **3 of 997**. These are counts on a simulated ruler. Run [`node verify.cjs`](verify.cjs) to check each comparison against a separate search, including the endpoints and a small job where both neighbours beat the centre.
+
 ## Same purchase, different layout
 
-Select **Try 751 mm** in the [cutting map](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#planner). At 750, 751 and 752 mm the job needs one more board. Can you print one sheet for all three readings?
+Select **751 mm · Can the map fail?** in the [cutting map](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#planner). At 750, 751 and 752 mm the job needs one more board. Can you print one sheet for all three readings?
 
 | Plan | Where the two 374 mm parts go | New boards | Cuts remaining | Works at |
 | --- | --- | ---: | ---: | --- |

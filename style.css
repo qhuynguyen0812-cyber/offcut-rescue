@@ -190,3 +190,18 @@ footer span:first-child{font-weight:750}
   #switcher button{width:100%}
 }
 @media print{#case,#lock{display:none}#switcher{padding-top:3px}}
+
+#moves{width:100%;padding:8px 0 0;border-top:1px solid #7a452c45;font-size:14px}
+#moves summary{width:fit-content;color:#81300d;padding:4px 0}
+#movesBody{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,335px),1fr));gap:14px}
+#moves table{width:100%;border-collapse:collapse;font-size:14px;background:#fffefa;font-variant-numeric:tabular-nums}
+#moves caption{text-align:left;font-weight:650;margin:8px 0}
+#moves th,#moves td{padding:6px 10px;text-align:left;border-bottom:1px solid #ddd9cb}
+#moves thead{background:#263f4b;color:white}
+#moves .changed td:last-child{background:#cdebdc;color:#093e31;font-weight:700}
+@media(max-width:550px){
+  #moves table{font-size:12px}
+  #moves th,#moves td{padding:6px 4px}
+  #case button{width:100%}
+}
+@media print{#moves{display:none}.track{overflow:hidden}}

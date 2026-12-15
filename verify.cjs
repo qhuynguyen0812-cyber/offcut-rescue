@@ -172,3 +172,39 @@ console.log('A1 saves one board (mm):', intervals.map(([a,b]) => a === b ? a : a
 console.log('Example:', counts)
 console.log('All scores and rows verified:', { small, large, example: 997, plans: 2 * (small + large + 997) })
 
+
+// Cross-check the remeasurement prompt against independently packed stock.
+// A feasible sheet can still be beaten at a neighbouring reading.
+assert.throws(()=>solver.compare(591,'invalid'))
+for (const policy of ['keep','discard']) {
+  const cheaper = []
+  for (const actual of range(997)) {
+    const {exact,readings,savings} = solver.compare(actual,policy)
+    const nearby = [actual-1,actual,actual+1].filter(mm=>mm>=1 && mm<=997)
+    const optimal = nearby.map(mm=>reference(example,policy==='keep'
+      ? [mm,997-mm,1000] : [997-mm,1000]))
+    assert.deepEqual(readings.map(r=>r.mm),nearby)
+    assert.deepEqual(readings.map(r=>r.rest),nearby.map(mm=>997-mm))
+    assert.deepEqual(readings.map(({best:{buy,cuts,longest}})=>({buy,cuts,longest})),optimal)
+    const center = optimal[nearby.indexOf(actual)].buy
+    assert.equal(center,exact[policy].buy)
+    assert.deepEqual(savings.map(r=>r.mm),nearby.filter((_,i)=>optimal[i].buy<center))
+    for (const row of savings) {
+      assert.deepEqual(row.best,solver.measure(row.mm)[policy])
+      assert.equal(row.failed.length,0)
+    }
+    if (savings.length) cheaper.push(actual)
+  }
+  const expected = policy==='keep'
+    ? [28,29,31,373,375,376,405,406,408,589,591,592,621,622,624,966,968,969]
+    : [28,29,31]
+  assert.deepEqual(cheaper,expected)
+  console.log('Cheaper neighbouring readings for',policy,cheaper.length,'of 997 placements')
+}
+const exampleCheck = solver.compare(591,'keep')
+assert.deepEqual(exampleCheck.readings.map(r=>[r.mm,r.rest,r.best.buy,r.failed.length]),
+  [[590,407,0,0],[591,406,1,0],[592,405,1,0]])
+assert.deepEqual(exampleCheck.savings[0].best.rows.find(r=>r.id==='A1').ids,[1])
+// Both neighbours can help. Keep each comparison separate.
+const tie = prepare({stock:[10],parts:[3],fresh:6,kerf:2})
+assert.deepEqual(tie.compare(4,'keep').savings.map(r=>r.mm),[3,5])

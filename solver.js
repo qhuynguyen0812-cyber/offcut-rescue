@@ -119,7 +119,20 @@ const Offcut = (() => {
         return {mm,failed}
       })
     }
-    return {max, measure:mm=>solve(mm,false), fixed:mm=>solve(mm,true), audit}
+    // A sheet can still fit while a different allocation needs less stock.
+    // Keep the measured plan separate from each hypothetical optimum.
+    function compare(actual, policy) {
+      if (policy !== 'keep' && policy !== 'discard') throw Error('Unknown reuse policy.')
+      const exact = solve(actual,false)
+      const sheet = exact[policy]
+      const readings = audit(actual,sheet).map(row=>{
+        const plan = row.mm === actual ? exact : solve(row.mm,false)
+        return {...row, rest:plan.rest, best:plan[policy]}
+      })
+      const savings = readings.filter(row=>row.best.buy < sheet.buy)
+      return {exact, readings, savings}
+    }
+    return {max, measure:mm=>solve(mm,false), fixed:mm=>solve(mm,true), audit, compare}
   }
   return {prepare,fit}
 })()
