@@ -2,11 +2,29 @@
 
 **A 620 mm rail came out at 605. Can you still finish the job with the boards you have?**
 
-[Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
+[See why a perfect first cut can still cost a board](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-pieces) · [Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
 
 Offcut Rescue replans a small cut list after the first piece has already been separated. It compares the minimum number of new boards with that piece available and with it set aside. Both plans keep the other half. The printed sheet labels the sources, parts and leftovers so the next person can check the plan.
 
 ![The 605 mm piece becomes the 590 mm rail, and board B supplies the original 620 mm rail.](images/rescue.png)
+
+## The first piece is perfect. Why are we still short?
+
+[Open the two-piece example](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-pieces). A1 is exactly 620 mm. With a 3 mm kerf, a board listed at 1,000 mm should have 377 mm left. The old check always calculated A2 from A1, so it could never test 620 and 376 together.
+
+| A1 | A2 | Can A2 supply P3? | New boards |
+| ---: | ---: | --- | ---: |
+| 620 | 377 calculated | 374 mm plus the full 3 mm trim fits | 0 |
+| 620 | 376 measured | Only 2 mm remain for the trim | 1 |
+| 620 | 374 measured | The part already fits exactly | 0 |
+
+Choose **I measured A2 too** for your own job. The plan uses both measurements. The stock list stays intact. In the example the pieces and first kerf account for 999 mm. Resolve the 1 mm discrepancy before relying on the sheet. It could reflect the board, the measurements or the cut. The model cannot tell which. Switch back with **Calculate A2 instead**.
+
+The grid varies the two measurements independently by ±1 mm. Each cell answers two questions. How many new boards would the best plan need there? Would the current assignment and cut counts still work? At 620 / 376 the exact plan fits three of nine pairs. **Use one layout** covers all nine at the same purchase count with one additional cut. The purchase figures then describe that fixed layout. The scenarios are a sensitivity check, not odds of success.
+
+The first piece is at least 1 mm, A2 can be zero, and the implied original length including kerf cannot exceed 99,999 mm. A board that varies must accommodate every cut at its shortest valid length. A single layout that works there with those cuts also works at all larger lengths, subject to the zero-kerf rule below. The planner replays that layout at every valid pair. The sheet and leftover lengths use the entered measurements.
+
+Run [`node pairs.cjs`](pairs.cjs). A separate search places parts into physical remainders under both policies. It compares 71,856 single-pair optima and 8,654 fixed optima, including empty remainders, repeated pieces, zero kerf and the upper length limit. It also checks the row assignments, failed boards, part IDs and material balance. All examples here are simulations.
 
 ## When a working sheet costs more
 

@@ -205,3 +205,40 @@ footer span:first-child{font-weight:750}
   #case button{width:100%}
 }
 @media print{#moves{display:none}.track{overflow:hidden}}
+
+#pairControls{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+#pairControls button{font-size:13px;padding:7px 12px}
+#second{color:#105849;border-color:#759e91;background:#f1f8f4}
+#second:hover{background:#dbefe4}
+#secondRow{display:grid;grid-template-columns:minmax(120px,155px) 1fr;align-items:center;gap:5px 14px;margin-top:10px;scroll-margin-top:20px}
+#secondRow label{grid-column:1;margin:0}
+#secondRow input{grid-column:1}
+#secondRow p{grid-column:2;grid-row:1/3;margin:0}
+#basis{scroll-margin-top:22px;font-size:14px;background:#e2f2e9;padding:10px 14px;margin-top:12px;border-left:3px solid #146653}
+#basis.discrepancy{background:#fff1da;border-color:#be421b}
+#matrix{flex:1 1 490px;min-width:0;max-width:655px}
+#matrix table{font-size:13px;text-align:center;font-variant-numeric:tabular-nums;border-spacing:3px;width:100%;table-layout:fixed}
+#matrix caption{font-size:13px;color:#354b56}
+#matrix td{border-radius:4px;padding:5px 2px;font-weight:650}
+#matrix td span{font-size:12px;font-weight:400;color:inherit}
+#matrix .fits{background:#def0e4;color:#164b38}
+#matrix .miss{background:#fff8ec;color:#893116}
+#matrix [aria-current]{box-shadow:inset 0 0 0 2px #132b34}
+@media(max-width:550px){
+  #secondRow{display:block}
+  #secondRow label{margin-bottom:5px}
+  #secondRow p{margin-top:6px}
+  #matrix table,#matrix td span{font-size:11px}
+  #matrix th:first-child{width:20%}
+  #matrix td{overflow-wrap:anywhere}
+}
+@media print{
+  #pairControls,#pairHelp,#secondRow{display:none}
+  #matrix{flex:1 1 350px}
+  #matrix td{padding:1px}
+  #matrix table{border-spacing:2px}
+  #basis{padding:3px 6px;font-size:11px;margin:4px 0}
+  #check .verdict{flex:1 1 140px}
+  #planner .bar{break-after:avoid}
+  #total{break-after:avoid}
+}

@@ -9,19 +9,21 @@ const boards=n=>n+' new board'+(n===1?'':'s')
 const part=i=>'P'+(i+1)
 let mode='keep',lastKey,engine,locked=false
 
-function showMoves(actual, sheet, savings, parts) {
+let paired=false
+function showMoves(actual, sheet, savings, parts, centre) {
   const detail = el('moves')
   detail.open = false
   detail.hidden = locked || !savings.length
   el('movesBody').replaceChildren()
   if (detail.hidden) return
+  detail.querySelector('summary').textContent = paired ? 'Compare cheaper layouts · A1 / A2 in mm' : 'Compare part assignments'
   const origin = (map,i) => map.rows.find(board=>board.ids.includes(i)).id
   for (const {mm,rest,best} of savings) {
     const box = document.createElement('table')
     const caption = box.createCaption()
     caption.textContent = 'If A1 is '+mm+' mm and A2 is '+rest+' mm'
     const header = box.createTHead().insertRow()
-    for (const value of ['Part',actual+' mm',mm+' mm']) {
+    for (const value of ['Part',paired ? actual+' / '+centre : actual+' mm',paired ? mm+' / '+rest : mm+' mm']) {
       const cell = document.createElement('th')
       cell.scope = 'col'
       cell.textContent = value
@@ -45,7 +47,41 @@ function showMoves(actual, sheet, savings, parts) {
   }
 }
 
-function showCheck(readings, exact, fixed, actual, savings, parts) {
+function showGrid(readings, actual, rest, fixed) {
+  const axes = key => [...new Set(readings.map(row=>row[key]))]
+  const columns = axes('rest')
+  const table = document.createElement('table')
+  table.createCaption().textContent = 'A1 down · A2 across · mm. '+(locked ? 'Fixed purchase' : 'Best purchase')+' and fit of this sheet.'
+  const head = table.createTHead().insertRow()
+  function label(row,value,scope) {
+    const cell = document.createElement('th')
+    cell.textContent=value
+    cell.scope=scope
+    row.append(cell)
+  }
+  label(head,'A1 / A2','col')
+  for (const b of columns) label(head,b,'col')
+  const body = table.createTBody()
+  for (const a of axes('mm')) {
+    const tr = body.insertRow()
+    label(tr,a,'row')
+    for (const b of columns) {
+      const cell=tr.insertCell()
+      const row=readings.find(t=>t.mm===a && t.rest===b)
+      if (!row) {cell.textContent='Out of range';continue}
+      const now=a===actual && b===rest
+      if (now) cell.setAttribute('aria-current','true')
+      const fits=locked || !row.failed.length
+      cell.className=fits?'fits':'miss'
+      const count=locked ? fixed.buy : row.best.buy
+      const detail=document.createElement('span')
+      detail.textContent=fits ? 'Fits' : 'Replan '+row.failed.join(' + ')
+      cell.append((now?'Here · ':'')+count+' new',detail)
+    }
+  }
+  el('matrix').replaceChildren(table)
+}
+function showCheck(readings, exact, fixed, actual, savings, parts, rest) {
   const fails = readings.some(row=>row.failed.length)
   const sameCount = readings.every(row=>row.best.buy===exact.buy)
   const review = savings.length > 0 && !locked
@@ -56,11 +92,19 @@ function showCheck(readings, exact, fixed, actual, savings, parts) {
       'A different layout needs fewer boards if A1 measures '+savings.map(row=>row.mm).join(' or ')+' mm. Check A2 too.'
     : fails ? (sameCount ? 'Same purchase count, but the map changes.' : 'A 1 mm change affects purchases. Recheck the length.')
     : 'This layout fits all shown readings.'
-  showMoves(actual, exact, savings, parts)
+  showMoves(actual, exact, savings, parts, rest)
+  el('matrix').hidden=!paired
+  el('numbers').hidden=paired
   el('check').className = (fails || review) && !locked ? 'sensitive' : ''
   el('checkText').textContent = desc
   el('checkTitle').textContent = title
-  el('numbers').innerHTML = readings.map(row=>{
+  if (paired) {
+    const fits = locked ? readings.length : readings.filter(row=>!row.failed.length).length
+    const cheaper = review ? ' Remeasure before buying. '+savings.length+' of these pairs need fewer boards.' : ''
+    el('checkTitle').textContent = locked ? 'One layout for both pieces' : 'Two measurements · ±1 mm each'
+    el('checkText').textContent = 'This sheet fits '+fits+' of '+readings.length+' pairs.'+cheaper
+    showGrid(readings,actual,rest,fixed)
+  } else el('numbers').innerHTML = readings.map(row=>{
     const report = locked || !row.failed.length ? 'Fits' : 'Replan '+row.failed.join(' + ')
     const count = locked ? fixed.buy : row.best.buy
     return '<div class="'+(row.mm===actual?'now':'')+'"><strong>'+row.mm+' mm</strong>'+
@@ -90,23 +134,54 @@ function render(){
       lastKey=key
     }
     if(parts[0] > engine.max) throw Error('Put a part first that fits board A with room for the first cut.')
+    el('second').disabled=false
+    el('secondRow').hidden=!paired
+    el('second').setAttribute('aria-expanded',paired)
+    el('second').textContent=paired ? 'Calculate A2 instead' : 'I measured A2 too'
+    el('basis').hidden=true
+    el('slider').hidden=el('slider').nextElementSibling.hidden=paired
     el('slider').disabled=false
     el('slider').max=engine.max
     el('end').textContent=engine.max+' mm'
-    el('actual').max=engine.max
+    el('actual').max=paired ? 99999-kerf : engine.max
     el('goal').textContent='Aim '+parts[0]+' mm'
-    const {exact, readings, savings}=engine.compare(actual,mode)
+    if (paired && !el('a2').value) throw Error('Enter the measured length of A2 or choose Calculate A2 instead.')
+    const result=paired ? engine.measured(actual,el('a2').valueAsNumber,mode) : engine.compare(actual,mode)
+    const {exact, readings, savings}=result
+    const firstLength=paired ? result.implied : stock[0]
+    if (paired) {
+      const delta=firstLength-stock[0]
+      const before=result.expected
+      const comparison=before && delta ? ' With A2 calculated at '+(engine.max-actual)+' mm: '+boards(before.buy)+'. Using measured A2: '+boards(exact[mode].buy)+' (exact layout).' : ''
+      el('basis').className=delta?'discrepancy':''
+      el('basis').textContent=actual+' + '+kerf+' kerf + '+exact.rest+' = '+firstLength+' mm.'+
+        (delta ? ' Board A was listed at '+stock[0]+' mm. Recheck both pieces and kerf.' : ' Matches board A.')+comparison
+      const oldA2=before?.rows.find(row=>row.id==='A2' && row.ids.length)
+      if (oldA2 && delta) {
+        const lengths=oldA2.ids.map(id=>parts[id])
+        const used=lengths.reduce((a,b)=>a+b,0)
+        const room=exact.rest-used-(lengths.length-1)*kerf
+        if (room>0 && room<kerf)
+          el('basis').textContent+=' The original A2 parts ('+lengths.join(' + ')+
+            ' mm) leave only '+room+' mm for a '+kerf+' mm final cut.'
+        if (room<0)
+          el('basis').textContent+=' A2 is '+(-room)+' mm too short for its original parts.'
+      }
+      el('basis').hidden=false
+    }
     el('slider').value=actual
     const needsPlan=readings.some(row=>row.failed.length)
-    const fixed=needsPlan ? engine.fixed(actual) : null
+    const fixed=paired ? result.fixed : needsPlan ? engine.fixed(actual) : null
     if (!needsPlan) locked=false
-    if (fixed && engine.audit(actual,fixed[mode]).some(row=>row.failed.length))
+    if (!paired && fixed && engine.audit(actual,fixed[mode]).some(row=>row.failed.length))
       throw Error('Layout check failed. Verify the measurements before continuing.')
     const {rest,keep,discard,saved}=locked ? fixed : exact
     const map=(locked ? fixed : exact)[mode],reuse=mode==='keep'
-    showCheck(readings,exact[mode],fixed?.[mode],actual,savings,parts)
+    showCheck(readings,exact[mode],fixed?.[mode],actual,savings,parts,rest)
     el('recheck').setAttribute('aria-pressed',actual===591 && reuse)
-    el('boundary').hidden = key!==JSON.stringify([[1000,1000],[620,590,374,374],3,1000])
+    const isRack=key===JSON.stringify([[1000,1000],[620,590,374,374],3,1000])
+    el('boundary').hidden = paired || !isRack
+    el('mismatch').hidden = !isRack || paired
     el('boundary').setAttribute('aria-pressed',actual===751 && reuse)
     const first=keep.rows[0]
     el('use').setAttribute('aria-pressed',reuse)
@@ -114,7 +189,7 @@ function render(){
     el('print').disabled=false
     el('warning').hidden=true
     for(const name of ['planner','result','trials','beam','case']) el(name).hidden=false
-    el('beam').innerHTML='<div class="tags"><span>A1 · '+actual+'</span><span>A2 · '+rest+'</span></div><div class="beam"><i style="width:'+actual/stock[0]*100+'%"></i><i style="width:'+rest/stock[0]*100+'%"></i></div>'
+    el('beam').innerHTML='<div class="tags"><span>A1 · '+actual+'</span><span>A2 · '+rest+'</span></div><div class="beam"><i style="width:'+actual/firstLength*100+'%"></i><i style="width:'+rest/firstLength*100+'%"></i></div>'
     const diff=parts[0]-actual
     const offset=diff?Math.abs(diff)+' mm '+(diff>0?'short':'over'):'On target'
     const trial=parts.filter(v=>v<parts[0]).sort((a,b)=>b-a)[0]||parts[0]
@@ -151,12 +226,15 @@ function render(){
       return '<div class="row"><div class="code">'+b.id+' <small>'+b.mm+'</small></div><div><div class="track" aria-hidden="true">'+bars+'</div><div class="note">'+detail+'</div></div></div>'
     }).join('')
     const sum=a=>a.reduce((m,n)=>m+n,0)
-    const total=sum(stock)+map.buy*fresh, leftover=sum(map.rows.map(b=>b.tail))
+    const total=firstLength+sum(stock.slice(1))+map.buy*fresh, leftover=sum(map.rows.map(b=>b.tail))
     const check=sum(parts)+(map.cuts+1)*kerf+leftover+(reuse?0:actual)
     if(total!==check) throw Error('Length check failed. Reload the example.')
     el('total').textContent=boards(map.buy)+' · '+map.cuts+' more cut'+(map.cuts===1?'':'s')+' · '+map.longest+' mm longest leftover'
     el('ledger').textContent='Length check in mm ('+kerf+' per cut) · '+total+' in = '+sum(parts)+' parts + '+((map.cuts+1)*kerf)+' kerf (first cut included) + '+leftover+' left'+(reuse?'':' + '+actual+' discarded')
   }catch(err){
+    el('basis').hidden=true
+    el('second').disabled=!paired
+    el('mismatch').hidden=true
     el('warning').textContent=err.message
     el('warning').hidden=false
     for(const name of ['planner','result','trials','beam','case']) el(name).hidden=true
@@ -167,6 +245,7 @@ function render(){
   }
 }
 function preset(name){
+  paired=false
   fields.forEach((id,i)=>{el(id).value=jobs[name][i]})
   mode='keep'
   locked=false
@@ -175,12 +254,11 @@ function preset(name){
 el('job').addEventListener('submit',ev=>ev.preventDefault())
 el('job').addEventListener('input',ev=>{
   if(ev.target===el('slider'))el('actual').value=ev.target.value
-  mode='keep'
   locked=false
   render()
 })
 el('trials').addEventListener('click',e=>{
-  if(e.target.dataset.mm){el('actual').value=e.target.dataset.mm;mode='keep';locked=false;render()}
+  if(e.target.dataset.mm){el('actual').value=e.target.dataset.mm;locked=false;render()}
 })
 el('reset').onclick=el('rack').onclick=()=>preset('rack')
 el('frame').onclick=()=>preset('frame')
@@ -204,5 +282,27 @@ el('boundary').onclick=()=>{
   el('lock').focus({preventScroll:true})
 }
 el('lock').onclick=()=>{locked=!locked;render()}
+function secondMode(enabled,mm) {
+  paired=enabled
+  locked=false
+  el('a2').value=enabled ? mm : ''
+  render()
+  if (enabled && !el('secondRow').hidden) {
+    el('a2').focus({preventScroll:true})
+    el('a2').select()
+  }
+}
+el('second').onclick=()=>{
+  secondMode(!paired,'')
+}
+function mismatch() {
+  preset('rack')
+  el('actual').value=620
+  secondMode(true,376)
+  el('basis').scrollIntoView({block:'start'})
+  el('basis').focus({preventScroll:true})
+}
+el('mismatch').onclick=mismatch
 el('print').onclick=()=>window.print()
-render()
+if (location.hash==='#two-pieces') mismatch()
+else render()

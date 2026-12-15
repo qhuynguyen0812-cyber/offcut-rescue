@@ -94,30 +94,31 @@ const Offcut = (() => {
     const max=stock[0]-kerf
     function solve(actual, fixed) {
       if(!Number.isInteger(actual)||actual<1||actual>max) throw Error('The first piece must measure 1 to '+max+' mm after kerf.')
-      const rest=max-actual
+      return allocate(actual, max-actual, fixed && max>1, fixed && max>1)
+    }
+    function allocate(actual, rest, varyFirst, varyRest) {
       const remaining=rest?[{id:'A2',mm:rest},...other]:other
       const first={id:'A1',mm:actual}
-      if (fixed && max > 1) {
-        first.minimum = Math.max(1, actual - 1)
-        if (rest) remaining[0].minimum = Math.max(0, rest - 1)
-      }
+      if (varyFirst) first.minimum = Math.max(1, actual - 1)
+      if (varyRest && rest) remaining[0].minimum = Math.max(0, rest - 1)
       const keep=plan([first,...remaining]), discard=plan(remaining)
       return {actual,rest,keep,discard,saved:discard.buy-keep.buy}
     }
     // Replay this exact assignment without optimising a second time.
     function audit(actual, map) {
       const readings = [actual-1,actual,actual+1].filter(mm=>mm>=1 && mm<=max)
-      return readings.map(mm=>{
-        const failed=[]
-        for (const row of map.rows) {
-          if (!row.ids.length || !['A1','A2'].includes(row.id)) continue
-          const length = row.id==='A1' ? mm : max-mm
-          const sum = row.ids.reduce((total,i)=>total+parts[i],0)
-          const f = fit(length,sum,row.ids.length,kerf)
-          if (!f || f.cuts!==row.passes) failed.push(row.id)
-        }
-        return {mm,failed}
-      })
+      return readings.map(mm=>({mm,failed:replay(mm,max-mm,map)}))
+    }
+    function replay(mm, rest, map) {
+      const failed=[]
+      for (const row of map.rows) {
+        if (!row.ids.length || !['A1','A2'].includes(row.id)) continue
+        const length = row.id==='A1' ? mm : rest
+        const sum = row.ids.reduce((total,i)=>total+parts[i],0)
+        const f = fit(length,sum,row.ids.length,kerf)
+        if (!f || f.cuts!==row.passes) failed.push(row.id)
+      }
+      return failed
     }
     // A sheet can still fit while a different allocation needs less stock.
     // Keep the measured plan separate from each hypothetical optimum.
@@ -132,7 +133,33 @@ const Offcut = (() => {
       const savings = readings.filter(row=>row.best.buy < sheet.buy)
       return {exact, readings, savings}
     }
-    return {max, measure:mm=>solve(mm,false), fixed:mm=>solve(mm,true), audit, compare}
+    // Two independent measurements replace the nominal stock length.
+    // A possible pair must still reconstruct a valid board, including the kerf.
+    function measured(actual, rest, policy) {
+      const valid = (a,b) => Number.isInteger(a) && Number.isInteger(b) &&
+        a>=1 && b>=0 && a+kerf+b<=99999
+      if (!valid(actual,rest)) throw Error('Use whole mm. A1 must be positive, A2 can be zero and A1 + kerf + A2 must fit 99999 mm.')
+      if (policy!=='keep' && policy!=='discard') throw Error('Unknown reuse policy.')
+      const exact = allocate(actual,rest,false,false)
+      const sheet = exact[policy]
+      const readings = []
+      for (let mm=actual-1; mm<=actual+1; mm++) {
+        for (let b=rest-1; b<=rest+1; b++) {
+          if (!valid(mm,b)) continue
+          const plan = mm===actual && b===rest ? exact : allocate(mm,b,false,false)
+          readings.push({mm,rest:b,best:plan[policy],failed:replay(mm,b,sheet)})
+        }
+      }
+      const varyFirst = readings.some(row=>row.mm!==actual)
+      const varyRest = readings.some(row=>row.rest!==rest)
+      const fixed = allocate(actual,rest,varyFirst,varyRest)
+      if (readings.some(row=>replay(row.mm,row.rest,fixed[policy]).length))
+        throw Error('The fixed layout failed its measurement check.')
+      const savings = readings.filter(row=>row.best.buy<sheet.buy)
+      const expected = actual<=max ? solve(actual,false)[policy] : null
+      return {exact, readings, fixed, savings, expected, implied:actual+kerf+rest}
+    }
+    return {max, measure:mm=>solve(mm,false), fixed:mm=>solve(mm,true), audit, compare, measured}
   }
   return {prepare,fit}
 })()
