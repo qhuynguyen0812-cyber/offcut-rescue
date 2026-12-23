@@ -1,5 +1,9 @@
 # Offcut Rescue
 
+[Open the GenHacks workshop edition](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/) · [Source and tests](genhacks/) · [Original planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/)
+
+The workshop edition adds a parts checklist, a practice log and a separate summary of reported jobs. It checks how much material could remain after the cuts. The original planner at the root stays at the Silicon Valley Buildathon version.
+
 **A 620 mm rail came out at 605. Can you still finish the job with the boards you have?**
 
 [Try eight published lengths](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#enclosure) · [Try the 1 mm test](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#tail-727) · [Plan two jobs from the same stock](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-jobs) · [See why a perfect first cut can still cost a board](https://qhuynguyen0812-cyber.github.io/offcut-rescue/#two-pieces) · [Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)

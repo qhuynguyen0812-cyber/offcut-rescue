@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f8f8f3">
+<meta name="description" content="Replan a woodworking job after a miscut. Compare two layouts, account for every millimetre and take a cut sheet to the bench. Works offline.">
+<title>Offcut Rescue · Cut planner</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%23ea5626' width='40' height='40' rx='9'/%3E%3Cpath d='M5 10h16L11 30H5zm20 0h10v20H15Z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="panels.css">
+<link rel="stylesheet" href="bench.css">
+</head>
+<body>
+<a class="skip" href="#actual">Skip to measurement</a>
+<header><div class="wrap head">
+ <div class="brand"><svg aria-hidden="true" width="38" height="38" viewBox="0 0 44 44"><rect x="0" y="0" width="44" height="44" rx="10" fill="#e95020"/><path fill="#fffbed" d="M6 11h19L15 33H6zm23 0h9v22H19z"/><path d="M11 11v6m5-6v4m5-4v5m11 11v6m-5-4v4" stroke="#e95020" stroke-width="1.7"/></svg>Offcut Rescue</div>
+ <div class="actions">
+  <button class="ghost" id="guide" title="How it works" aria-label="How it works"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.7 2.2q-1.2.6-1.2 2.4M12 17h.01"/></svg><span>How it works</span></button>
+  <div class="sep"></div>
+  <input type="file" id="upload" accept=".json,application/json" hidden>
+  <button id="open" class="ghost filebtn" title="Open a local job file" aria-label="Open job"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 18V5a1 1 0 0 1 1-1h5l2 3h8a1 1 0 0 1 1 1v3M3 19h16l3-8H6l-3 8Z"/></svg><span>Open</span></button>
+  <button id="save" class="ghost filebtn" title="Save job as a local file" aria-label="Save job"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span>Save job</span></button>
+  <button class="dark" id="print" title="Print cutting plan" aria-label="Print plan"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3m-12-3h12v7H6Zm11-2h1"/></svg><span>Print plan</span></button>
+ </div>
+</div></header>
+<main class="wrap">
+ <noscript>Enable JavaScript to calculate your cutting plan. This page works offline.</noscript>
+ <div class="topline">
+  <div class="topgroup">
+   <h1><button id="projects" aria-haspopup="dialog"><span id="title">Display rack</span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></button></h1>
+   <span id="source" class="sample">Example</span>
+  </div>
+  <div class="tools">
+   <button id="reset" class="ghost" aria-label="Reset example" title="Reset example"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 5v6h6M4.5 10.5A8 8 0 1 1 6 17"/></svg><span>Reset example</span></button>
+   <button id="quick" class="line" aria-controls="setup"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1ZM14 6l4 4"/></svg><span>Edit job</span></button>
+  </div>
+ </div>
+ <div role="status" id="status" hidden></div>
+ <div class="desk">
+  <form id="job" novalidate autocomplete="off">
+   <section class="measure box" aria-labelledby="measureTitle">
+    <div class="headerrow"><h2 id="measureTitle"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2.5 15.5 15.5 2.5l6 6-13 13ZM6 12l3 3m0-6 2 2m1-5 3 3"/></svg> First cut</h2><span id="delta"></span></div>
+    <div class="firstline"><label for="actual">First piece · A1</label><span id="goal"></span></div>
+    <div class="stepper">
+     <button type="button" id="minus" aria-label="Subtract one millimetre"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+     <div class="value"><input type="number" id="actual" value="605" min="1" inputmode="numeric" aria-describedby="goal delta"><span>mm</span></div>
+     <button type="button" id="plus" aria-label="Add one millimetre"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 12h14M12 5v14"/></svg></button>
+    </div>
+    <div id="ruler">
+     <div id="beam" aria-hidden="true"></div>
+     <input type="range" id="slider" aria-label="Measured length of the first piece in millimetres" min="1" max="997" value="605">
+     <div class="ends"><span>1 mm</span><span id="end"></span></div>
+    </div>
+    <div class="pairLine" id="pairControls"><span id="a2Calculated"></span><button type="button" class="link" id="second" aria-expanded="false" aria-controls="secondRow">Enter measured A2</button></div>
+    <div id="secondRow" hidden>
+     <label for="a2">Measured A2 <span>mm</span></label>
+     <input type="number" id="a2" min="0" max="99998" step="1" inputmode="numeric" aria-describedby="pairHelp">
+     <p class="hint" id="pairHelp">Use zero if no wood is left. A2 is now independent of A1.</p>
+    </div>
+    <p id="basis" role="status" tabindex="-1" hidden></p>
+    <div class="demoBreak" id="demoBreak" hidden>Which lengths save a board?</div>
+    <div id="trials" class="buttons" role="group" aria-label="Try a different first measurement in millimetres"></div>
+   </section>
+   <details id="setup" class="box" open>
+    <summary><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m3 7 14-4 4 3L7 10 3 7Zm0 5 4 3 14-4M3 17l4 3 14-4"/></svg> Stock &amp; parts <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+    <div class="setupBody">
+     <label for="stock">Original boards <span>mm</span></label>
+     <input id="stock" value="1000, 1000" maxlength="70" aria-describedby="format">
+     <label for="parts">Parts needed <span>mm</span></label>
+     <input id="parts" value="620, 590, 374, 374" maxlength="80" aria-describedby="format">
+     <p class="hint" id="format">Up to 8 boards and 9 parts. Separate lengths with commas. List board A and the intended first part first.</p>
+     <div class="pair">
+      <div><label for="kerf">Kerf <span>mm</span></label><input type="number" id="kerf" min="0" max="25" inputmode="numeric" value="3" aria-describedby="kerfHelp"></div>
+      <div><label for="fresh">New board <span>mm</span></label><input type="number" id="fresh" min="1" max="99999" inputmode="numeric" value="1000"></div>
+     </div>
+     <p class="hint" id="kerfHelp">Kerf is the width lost with each cut.</p>
+     <button type="button" id="done" class="dark">View plan <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+    </div>
+   </details>
+   <div class="local"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg> Offline · Save a file to keep this job</div>
+  </form>
+  <p id="warning" role="alert" tabindex="-1" hidden></p>
+  <div id="planner">
+   <section id="map" aria-label="Cutting map">
+    <div class="topmap">
+     <div class="eyebrow"><i></i>Plan estimate</div>
+     <div class="toggle" role="group" aria-label="Compare plans"><button id="use" aria-pressed="true">Reuse A1</button><button id="toss" aria-pressed="false">Discard A1</button></div>
+    </div>
+    <div id="result" class="result" aria-live="polite" aria-atomic="true"></div>
+    <div id="art" role="group" aria-label="Select a board to see its cuts"></div>
+    <div id="paperMap" aria-hidden="true"></div>
+    <div class="mapfoot">
+     <div id="key"><span><i class="ink1"></i>From A1</span><span><i class="ink2"></i>Part</span><span><i class="ink3"></i>Leftover</span><span><i class="ink4"></i>Kerf</span></div>
+     <button aria-label="Inspect cutting map" title="Inspect cutting map" id="zoom" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 9V3h6M15 3h6v6m0 6v6h-6m-6 0H3v-6"/></svg><span>Inspect map</span></button>
+    </div>
+   </section>
+   <div id="sensitive" class="callout" hidden><div><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M5 21V4q3-2 7 0t7 0v10q-3 2-7 0t-7 0"/></svg><span id="alertSummary"></span></div><button class="link" id="inspect">Check readings <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></div>
+   <section id="sheet" class="box" aria-labelledby="sheetTitle">
+    <div class="sheetHead">
+     <div><h2 id="sheetTitle">Cut list <span id="count"></span></h2><p id="total"></p></div>
+     <div class="sheetActions">
+      <button id="walk" type="button" class="dark" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m3 6 2 2 4-4M3 13l2 2 4-4M3 20l2 2 4-4M13 6h8m-8 7h8m-8 7h8"/></svg> Check parts</button>
+      <button class="line" id="csv" title="Export cut list as CSV" aria-label="Export CSV"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg><span>Export CSV</span></button>
+     </div>
+    </div>
+    <p id="whichSheet" hidden>First job only. For both orders, follow the separate layout under the second job.</p>
+    <div id="progress"><i></i></div>
+    <div class="listHead" aria-hidden="true"><span>Part</span><span>Length</span><span>Source</span><span>After cut</span></div>
+    <div id="rows"></div>
+    <div class="follow"><span id="next" aria-live="polite"></span><button type="button" class="link" id="record">Log outcome <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></div>
+   </section>
+   <section class="box audit" id="report">
+    <div class="headerrow"><h2>Material balance</h2><span class="tiny">mm</span></div>
+    <div id="ledger"></div><div id="balance"></div>
+    <details id="impact">
+     <summary>What does reuse change? <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></svg></summary>
+     <div id="impactTable"></div>
+    </details>
+    <section id="reportText" aria-label="Stock record" hidden></section>
+    <div class="outcomeTools">
+     <span id="logState" role="status">No workshop result logged</span>
+     <button type="button" id="exportOutcome" class="line">Summary CSV</button>
+    </div>
+   </section>
+   <section class="box audit" id="tolerance" aria-labelledby="riskTitle">
+    <h2 id="riskTitle" tabindex="-1">Measurement check</h2>
+    <div id="check">
+      <div class="verdict" aria-live="polite">
+        <strong id="checkTitle"></strong><span id="checkText"></span>
+      </div>
+      <div class="readings" id="numbers"></div>
+      <div id="matrix" hidden></div>
+      <details id="moves" hidden>
+        <summary>Compare part assignments</summary>
+        <div id="movesBody"></div>
+      </details>
+      <div id="switcher" hidden><span id="cost"></span><button type="button" class="dark" id="lock" aria-describedby="cost"></button></div>
+    </div>
+    <details id="windows">
+      <summary id="rangeTitle">Which readings avoid a purchase?</summary>
+      <div class="rangeInfo"><strong id="rangeFit"></strong><span id="rangeCount"></span></div>
+      <div id="rail" aria-hidden="true"></div>
+      <div class="ends" aria-hidden="true"><span>1 mm</span><span id="rangeEnd"></span></div>
+      <p class="hint">Green means the first job fits. The orange line marks your measurement. Exact ranges in mm follow.</p>
+      <div id="spans"></div>
+      <div id="kitTrials" class="buttons" role="group" aria-label="Simulate the first measurement" hidden>
+        <button type="button" data-kit="440">440 mm</button><button type="button" data-kit="441">441 mm</button><button type="button" data-kit="443">443 mm</button>
+      </div>
+      <p class="hint" id="exampleSource" hidden>Try the three measurements here. An exact 440 mm part fits. A 1 mm trim is too narrow for the model’s 3 mm cut. At 443 mm the full cut fits again. The eight lengths come from the untapped size-specific profiles in <a href="https://github.com/Rat-Rig/V-Core-3/blob/4f5d91f42c9a9f7ec346c73728fa6329491aad8c/docs/src/bom/3.0/V-Core%203%20Enclosure%20Kit%20Public%20BOM.csv#L63-L69" target="_blank" rel="noopener noreferrer">Rat Rig’s 300 mm enclosure list</a>. Stock and first cut are simulated.</p>
+      <p class="hint">This compares separate layouts for each possible first cut. A2 changes with A1. Use the actual measured lengths for your plan. These counts are not probabilities.</p>
+    </details>
+    <div id="case" hidden>
+      <span>Display rack examples</span>
+      <button type="button" id="recheck">591 mm · Can you buy less?</button>
+      <button type="button" id="boundary">751 mm · Can the map fail?</button>
+      <p id="caseNote" hidden>Two 374 mm pieces and one 3 mm cut fill 751 mm. At 750 mm they do not fit. At 752 mm there is only 1 mm to trim. Switch layouts above to see where both pieces go.</p>
+    </div>
+    
+    <button type="button" id="mismatch">Try A2 short by 1 mm</button>
+   </section>
+   <details id="reserve" class="card">
+    <summary>Can I fill another order with the leftovers?</summary>
+    <div class="reserveSetup">
+      <p>Compare the first sheet with a plan that sets aside stock for a second order. Check how a 1 mm change affects both jobs before buying. Both jobs use the same material, kerf and replacement length.</p>
+      <label for="later">Parts for the second job <span>mm</span></label>
+      <div class="reserveControls">
+        <input id="later" value="350, 400" maxlength="70" autocomplete="off" aria-describedby="laterHelp">
+        <button type="button" id="exampleJobs" aria-label="Load 745 mm example">Load 745 mm example</button>
+      </div>
+      <p class="hint" id="laterHelp">Separate lengths with commas. Up to nine parts across both jobs. Examples replace both lists.</p>
+      <div class="buttons jobTrials"><button type="button" id="tightJobs" aria-label="727 mm · A board at risk">727 mm · A board at risk</button>
+        <button type="button" id="edgeJobs" aria-label="753 mm · One extra cut">753 mm · One extra cut</button></div>
+    </div>
+    <p role="status" id="futureNote"></p>
+    <div id="reserveSheet" hidden>
+      <h2>Two jobs · <span id="reserveMode">exact lengths in mm</span></h2>
+      <p id="reserveInput"></p>
+      <div id="choices"></div>
+      <p id="difference"></p>
+      <div id="jobChecks">
+        <strong id="jobTitle"></strong>
+        <p id="jobSummary" role="status"></p>
+        <p id="jobMismatch" hidden></p>
+        <div class="hint">A1 / A2 in mm · Same part assignments and cut counts</div>
+        <div id="jobReadings"></div>
+        <div id="reserveSwitch" hidden>
+          <span id="jobTrade"></span>
+          <button type="button" id="reserveLock" aria-describedby="jobTrade" class="dark">Use one layout for both jobs</button>
+        </div>
+      </div>
+      <div class="reserveAction"><h3>Layout with stock reserved</h3>
+        <button type="button" class="dark" id="printBoth">Print both jobs</button>
+      </div>
+      <p class="hint">Use this layout instead of the first sheet. P labels belong to the first job, Q to the second. Keep each marked remnant intact until the second job.</p>
+      <table><thead><tr><th scope="col">Board</th><th scope="col">First job</th><th scope="col">Set aside</th><th scope="col">Second job</th><th scope="col">Left</th></tr></thead>
+      <tbody id="reserveRows"></tbody></table>
+      <p id="reserveCheck"></p>
+      <p class="hint">The table shows lengths at the entered readings. Recheck both pieces, kerf and clearances before using it. Buy later stock only if that job goes ahead.</p>
+    </div>
+  </details>
+  <details id="assume" class="card">
+    <summary>How the planner checks a fit</summary>
+    <p><b>Measured A2.</b> Enter both lengths to replace the assumption that the original board length was exact. Check the implied length against the original. A discrepancy can come from measurement, lost material or a different kerf. Resolve it before using the plan. The new length is used only for board A. The input list stays unchanged.</p>
+    <p>Each row of the grid changes A1, each column changes A2. Each cell reports the minimum number of new boards at that pair, then whether the displayed layout works. “Replan” names the affected pieces of stock. The centre is the measured pair. A fixed layout shows its own purchase count in every cell. Only valid pairs are included. The grid tests possibilities, not their likelihood.</p>
+    <p><b>Calculated A2.</b> The ±1 mm check changes the measured length of A1 by one millimetre either way and recomputes A2 from the original stock. The first row of numbers shows each valid reading. In the exact plan, each purchase count comes from a fresh optimisation. “Replan” flags the boards where the displayed part assignments or cut counts would fail. “Fits” means the current sheet works, even if a different one needs fewer purchases. When that happens, compare the part assignments. Only update the measured piece after checking both lengths. The comparison leaves your input and printout on the measured plan.</p>
+    <p>When the map fails at a neighbouring reading, choose <b>Use one layout</b>. This keeps both assignments and cut counts fixed at every shown reading. Each variable board must have room for a full final cut even at its shortest. For this comparison both reuse and discard follow that rule. Offcuts and the length check use the central measurement. Measure both pieces before using the sheet.</p>
+    <p>Use up to 8 boards and 9 parts of the same material and cross-section. Enter whole millimetres. The first cut has already split board A into measured piece A1 and remainder A2. Check A2 against the real board. All other boards are intact.</p>
+    <p>A part ending exactly at the edge needs no final cut. Every other cut consumes a full kerf. With a 3 mm kerf, a 590 mm requirement fits a 590 mm or 593 mm piece. A 591 mm or 592 mm piece would need another finishing method. The planner excludes partial kerfs, sanding, joins, defects, angles and clamping allowances.</p>
+    <p>The solver tries every subset of remaining parts on each board. It minimises new boards first, then future cuts, then keeps the longest single leftover. It assumes unlimited identical replacement boards. Compare with discarding only A1. A2 is kept in both cases.</p>
+    <p><b>Two jobs.</b> The check replays both stages with the same parts and cut counts. A failed reading identifies the earliest stage that needs replanning on each affected board. One layout minimises purchases now, then total purchases and cuts across all valid readings. The displayed leftovers use the entered lengths. These readings are examples of measurement variation, not probabilities.</p>
+    <p>Planning estimates only. Verify dimensions and practical clearances before using a plan. Your data stays in this tab unless you export a file or print a plan.</p>
+  </details>
+
+  </div>
+ </div>
+ <div id="printHeader"></div>
+ <div id="printWarning">No cutting plan available. Resolve the input error and print again.</div>
+</main>
+<footer class="wrap"><span>Offcut Rescue</span><span>Whole millimetres · Straight cuts · One material</span><button class="link" id="info">Method &amp; limits <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></footer>
+<dialog id="examples" aria-labelledby="pickTitle">
+ <div class="modalTop"><h2 id="pickTitle">Choose a job</h2><button type="button" data-close class="ghost" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+ <p class="intro">Pick a starting point. Save your job before switching if you want a copy.</p>
+ <div class="picks">
+  <button id="rack"><span>Display rack<small>Find a use for a rail cut 15 mm short.</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+  <button id="frame"><span>Picture frame<small>Keep identical pieces in the right order.</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+  <button id="kit"><span>Enclosure · 8 parts<small>See how 1 mm can change a purchase.</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+  <button id="twoJobs"><span>Two jobs<small>Reserve leftovers for a second order.</small></span><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+ </div>
+ <button class="dark full" id="custom">Edit my own lengths <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1ZM14 6l4 4"/></svg></button>
+</dialog>
+<dialog id="help" aria-labelledby="guideTitle">
+ <div class="modalTop"><h2 id="guideTitle">From a miscut to a cut list</h2><button type="button" data-close class="ghost" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+ <ol class="guide">
+  <li><b>Choose a job or edit the lengths.</b> Board A is already in two pieces. A1 is the piece you measured. A2 is what remains after allowing for the blade.</li>
+  <li><b>Compare reuse and discard.</b> Both plans keep A2. Check the number of new boards, then select a board in the drawing to see how each part fits.</li>
+  <li><b>Check the real pieces.</b> Try the ±1 mm readings. The planner assumes a full kerf per cut and does not know about defects, angles, joining, sanding or clamping space.</li>
+  <li><b>Take the plan to the bench.</b> Choose Check parts to review one piece at a time, or print the sheet. Choose Practice to try a log. Use Workshop only for a job you measured. Changing the layout starts a separate checklist. The first sheet and CSV cover one job. To work on two orders, print the separate two-job plan before making any cuts.</li>
+ </ol>
+ <p>Examples are simulations. Saving downloads a local JSON file. Opening a file recalculates the map on this device. Closing this page clears unsaved work. Export CSV lists the cuts. Summary CSV records one comparison per first job, with a separate source for practice and workshop records.</p>
+ <button class="dark full" data-close>Back to the plan</button>
+</dialog>
+<dialog id="magnify" aria-labelledby="inspectTitle">
+ <div class="modalTop"><h2 id="inspectTitle">Inspect map</h2><button type="button" data-close class="ghost" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+ <div id="wideArt"></div>
+ <div id="boardButtons" class="buttons" role="group" aria-label="Board to inspect"></div>
+ <div id="detail"></div>
+ <button class="dark full" data-close>Back to the plan</button>
+</dialog>
+<dialog id="review" aria-labelledby="reviewHeading">
+ <div class="modalTop">
+  <h2 id="reviewHeading">Check parts</h2>
+  <button type="button" class="ghost" data-close aria-label="Close part review"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+ </div>
+ <div id="reviewContext"></div>
+ <div id="reviewBody">
+ <div class="partDots" id="partDots" role="group" aria-label="Parts in list order"></div>
+ <div id="reviewMain">
+  <div id="reviewVisual">
+   <div class="reviewMeta"><b id="reviewID"></b><span id="reviewStatus"></span></div>
+   <output id="targetLength" aria-live="off"></output>
+   <canvas id="currentBoard" aria-hidden="true"></canvas>
+   <div id="fromBoard"></div>
+  </div>
+  <div class="reviewDetails"><div id="reviewNumbers"></div><p id="reviewNote"></p></div>
+ </div>
+ <div id="reviewSummary" hidden>
+  <div class="stamp"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m5 12 4 4L19 6"/></svg></div>
+  <h3 id="reviewComplete" tabindex="-1">All parts checked</h3>
+  <p id="reviewTotals"></p>
+  <p>Save a job file to keep these checks. You can record your actual board use from the cut list.</p>
+ </div>
+ <div id="reviewMessage" role="status" aria-live="polite" aria-atomic="true"></div>
+ </div>
+ <div class="reviewNav">
+  <button id="prevPart" class="line" aria-label="Previous part" title="Previous part"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M20 12H4m7 7-7-7 7-7"/></svg></button>
+  <button id="checkPart" class="dark"></button>
+  <button id="nextPart" class="line" aria-label="Next part" title="Next part"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+ </div>
+</dialog>
+<dialog id="log" aria-labelledby="logTitle">
+ <div class="modalTop"><h2 id="logTitle">Log a result</h2><button type="button" data-close class="ghost" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+ <p id="predicted"></p>
+ <form id="reportForm">
+  <fieldset class="evidence">
+   <legend>What are you recording?</legend>
+   <label><input name="origin" id="trial" value="trial" type="radio" checked><span>Practice <small>Try the example</small></span></label>
+   <label><input name="origin" id="shop" value="shop" type="radio"><span>Workshop <small>A job I measured</small></span></label>
+  </fieldset>
+  <label for="used">New boards opened</label>
+  <input id="used" type="number" min="0" max="999" step="1" inputmode="numeric" required>
+  <label for="kept">Offcuts kept <span>mm · optional</span></label>
+  <input id="kept" type="number" min="0" step="1" inputmode="numeric" aria-describedby="keepNote">
+  <p class="hint" aria-live="polite" id="keepNote">Total length in mm. Leave blank if unknown.</p>
+  <p id="formError" role="alert" hidden></p>
+  
+  <button class="dark full" type="submit">Add to this sheet <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m5 12 4 4L19 6"/></svg></button>
+  <button class="ghost full" id="clearLog" type="button" hidden>Clear this observation</button>
+ </form>
+</dialog>
+<script src="solver.js"></script>
+<script src="timber.js"></script>
+<script src="outcome.js"></script>
+<script src="bench.js"></script>
+<script src="app.js"></script>
+</body></html>
