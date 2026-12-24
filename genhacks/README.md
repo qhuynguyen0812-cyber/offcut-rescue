@@ -2,7 +2,7 @@
 
 **A 620 mm rail came out at 605. Can you still finish the job with the boards you have?**
 
-[Try eight published lengths](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#enclosure) · [Try the 1 mm test](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#tail-727) · [Plan two jobs from the same stock](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#two-jobs) · [See why a perfect first cut can still cost a board](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#two-pieces) · [Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
+[Review six simulated jobs](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#workshop) · [Try eight published lengths](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#enclosure) · [Try the 1 mm test](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#tail-727) · [Plan two jobs from the same stock](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#two-jobs) · [See why a perfect first cut can still cost a board](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#two-pieces) · [Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
 
 Offcut Rescue replans a small cut list after the first piece has already been separated. It compares the minimum number of new boards with that piece available and with it set aside. Both plans keep the other half. The printed sheet labels the sources, parts and leftovers so the next person can check the plan.
 
@@ -18,9 +18,41 @@ Open [the planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks
 
 The maximum possible kept length excludes the first cut from the remaining pieces and subtracts all subsequent full kerfs. At the minimum board count this uses the solver's minimum cut count. For another count it minimizes cuts across feasible assignments with that supply. Extra untouched boards can be retained at full length. This upper bound cannot establish which shape or quality of offcut was useful.
 
-From the genhacks folder, run `node --test outcome.test.cjs kept.test.cjs`. A separate simulator checks physical placements for 15,360 inputs, including zero kerf and unequal measured pairs.
+In the workshop edition folder, run `node --test outcome.test.cjs kept.test.cjs batch.test.cjs`. A separate simulator checks physical placements for 15,360 inputs, including zero kerf and unequal measured pairs.
 
 [Phone layout](images/mobile.png) · [Practice record](images/practice.png)
+
+## What actually happened in the workshop?
+
+[Open a simulated review](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#workshop) or choose **Try six examples** below the single-job report. Expand each row to see the arithmetic or the reason it was set aside. Close the review to return to your original checklist.
+
+![Three jobs count. The third opened a 1,200 mm board that the plan did not require.](images/workshop.png)
+
+| File | A1 | Planned new stock | Reported new stock | Decision |
+| --- | ---: | ---: | ---: | --- |
+| 01 | 605 mm | 0 | 0 | Count once. The log records 15 mm kept. |
+| 02 | 591 mm | 1,000 mm | 1,000 mm | Count. The recorded 0 mm kept is a measurement. |
+| 03 | 593 mm | 0 | 1,200 mm | Count. The kept length is unknown. |
+| 04 | 605 mm | — | — | Same report as 01. |
+| 05 | 620 mm | — | — | Practice. |
+| 06 | 594 mm | — | — | 28 mm kept exceeds the 27 mm material limit. |
+
+The three comparable plans called for **1,000 mm** of new stock. The example reports say **2,200 mm** were opened. File 03 accounts for all 1,200 extra millimetres. Ask why the maker opened the board before changing the algorithm. A clamp clearance, a defect or a different grade could matter. None of those causes is recorded here.
+
+**Try your files.** Use **Review files** and choose up to 24 saved job JSON files, each at most 16 KiB. Select the final file for each first job. A new selection replaces the review. The tool recalculates each plan, including the selected fixed layout, and checks the reported supply against the physical cutting limit. Pending checklists, inconsistent measurements, shared two-job stock and missing or practice logs are excluded. The summary of a single job also holds back a comparison while its two measured halves disagree with board A or while a second plan shares the stock.
+
+**Check for revisions.** Jobs are grouped by board A, remaining stock, part lengths, kerf and the first reading. Equal workshop reports count once. Different quantities or layouts in a group hold back the whole group. Separate jobs with identical dimensions can collide. Changed measurements can hide duplicates. The files have no persistent customer or job identifiers. Check the file list and review independent identical jobs one at a time.
+
+**Export the evidence.** The batch CSV gives the file number, decision, related rows, planned and opened lengths and known kept lengths in millimetres. Excluded rows leave amounts blank. File names stay on screen and are omitted from the export. Simulated output is marked on every row. Only combine jobs with comparable stock. Length alone cannot measure material value, carbon or waste prevented.
+
+### A small field test a workshop can run
+
+1. Before cutting, write down the original plan, the replacement length and any damaged or unusable stock. Use one material and cross-section for the batch.
+2. After the first cut, measure both pieces and reconcile them with the original board and kerf. Check clamping and tool clearance independently. Save the plan the maker chooses.
+3. After the job, check the parts, log new boards opened and measure the pieces kept if possible. Keep a short separate note about any change to the plan. Save the final file.
+4. Review one final report per job. Inspect every mismatch and record exclusions. A useful first measure is the fraction of jobs that matched the planned purchase count, with the number excluded shown alongside it. Track whether retained pieces actually get reused before claiming avoided waste.
+
+These are proposed steps. The example above is simulated. No workshop observations have been collected.
 
 ## Why can an extra millimetre cost a purchase?
 
@@ -170,7 +202,7 @@ All 997 whole-millimetre readings are counted once. Keeping A1 saves one board a
 
 ### Reproduce the comparison
 
-Run [`node verify.cjs`](verify.cjs) from the repository root with Node.js 22 or newer. The script independently places each part into a physical remainder or a new board. It compares the purchase count, additional cuts and longest remnant, then replays each row to check the board labels, part IDs and length balances.
+Run [`node verify.cjs`](verify.cjs) from the `genhacks/` directory with Node.js 22 or newer. The script independently places each part into a physical remainder or a new board. It compares the purchase count, additional cuts and longest remnant, then replays each row to check the board labels, part IDs and length balances.
 
 | Cases | Inputs | Plans checked |
 | --- | ---: | ---: |

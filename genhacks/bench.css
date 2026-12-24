@@ -731,6 +731,7 @@ dialog form p{margin-top:12px}
 #exportOutcome{font-size:14px;min-height:42px;padding:8px 13px}
 #reportText{color:var(--forest);padding:14px 18px;background:#e7f2e9}
 #reportText[data-kind=trial],#reportText[data-kind=legacy]{background:#f1f1e9;color:#35463a}
+#reportText[data-kind=remeasure],#reportText[data-kind=two_jobs],
 #reportText[data-kind=verify_inputs],#reportText[data-kind=reopened]{background:#fff0d9;color:#76310d}
 .summary-title{display:block;font-size:14px}
 .bench-pair{margin:10px 0;align-items:stretch;font-variant-numeric:tabular-nums}

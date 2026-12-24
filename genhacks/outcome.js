@@ -53,7 +53,10 @@ const BenchRecord = (() => {
     }
     return best[full]===255?null:room-best[full]*kerf
   }
-  function describe(sheet,raw,checked){
+  function measurementGap(sheet){
+    return sheet.actual+sheet.rest+sheet.input.kerf-sheet.input.stock[0]
+  }
+  function describe(sheet,raw,checked,reserved=false){
     const r=parse(raw)
     const complete=checked===sheet.input.parts.length
     const valid=r!==null && complete
@@ -63,19 +66,22 @@ const BenchRecord = (() => {
     const limit=r?capacity(sheet,r.used):null
     const plausible=r===null||(limit!==null&&(r.kept===null||r.kept<=limit))
     const title=r ? origins[source] : 'No observation'
+    const gap=measurementGap(sheet)
+    const status=!r?'not_logged':!complete?'reopened':!plausible?'verify_inputs':
+      !isShop?source:reserved?'two_jobs':gap!==0?'remeasure':'self_reported'
     return {
       title, complete, valid, isShop, delta, source, plausible, limit,
-      status:!r?'not_logged':!complete?'reopened':!plausible?'verify_inputs':source==='shop'?'self_reported':source,
+      status, gap,
       planned:sheet.map.buy, minimum:sheet.minimum,
       modelGap:sheet.discard.buy-sheet.keep.buy,
       kept:r?r.kept:null, used:r?r.used:null,
-      comparison:isShop&&plausible
+      comparison:status==='self_reported'
     }
   }
   // Exactly one row per sheet. Unknown, not collected, and zero are distinct.
   // No time, path, free text, user ID or project name is included.
-  function csv(sheet,raw,checked){
-    const r=describe(sheet,raw,checked)
+  function csv(sheet,raw,checked,reserved=false){
+    const r=describe(sheet,raw,checked,reserved)
     const cols={
       first_job_parts:sheet.input.parts.length,checked_parts:checked,
       a1_mm:sheet.actual,a2_mm:sheet.rest,a2_basis:sheet.paired?'measured':'calculated',
@@ -85,7 +91,8 @@ const BenchRecord = (() => {
       model_selected_new:r.planned,model_minimum_new:r.minimum,model_selected_remaining_mm:sheet.leftover,
       log_source:r.source,log_status:r.status,logged_opened:r.used,logged_kept_mm:r.kept,calculated_max_kept_mm:r.limit,
       usable_shop_report:r.comparison?'yes':'no',
-      shop_minus_plan_boards:r.comparison?r.delta:null
+      shop_minus_plan_boards:r.comparison?r.delta:null,
+      board_a_difference_mm:r.gap,second_job_reserved:reserved?'yes':'no'
     }
     return Object.keys(cols).join(',')+'\r\n'+Object.values(cols).join(',')+'\r\n'
   }

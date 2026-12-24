@@ -257,6 +257,7 @@ const bench=(()=>{
   if(new Set(rows.map(t=>t.id)).size!==input.parts.length)throw Error('Part list is incomplete.')
   return rows
  }
+ function hasSecondJob(){return $('reserve').open && !$('reserveSheet').hidden}
  function progress(){
   if(!curr)return
   const rows=task.rows, count=task.done.size
@@ -269,10 +270,11 @@ const bench=(()=>{
   $('record').disabled=!!next
   $('record').firstChild.nodeValue=task.record?'Edit record ':'Log outcome '
   $('record').title=next?'Check each completed part to log an outcome':'Record the boards you actually used'
-  const result=BenchRecord.describe(curr,task.record,count)
+  const result=BenchRecord.describe(curr,task.record,count,hasSecondJob())
   const summary=$('reportText')
   const states={
    not_logged:'No workshop result logged', reopened:'Checklist reopened · log on hold',
+   remeasure:'Remeasure board A · log on hold', two_jobs:'Two jobs share this stock · log on hold',
    verify_inputs:'Check quantities before comparing', self_reported:'One self-reported job',
    trial:'Practice · excluded from workshop data', legacy:'Source unknown · kept separate'
   }
@@ -297,6 +299,8 @@ const bench=(()=>{
    const message=next?'Finish the checklist before comparing counts.':
     result.limit===null?'The entered stock needs at least '+money(result.minimum)+'. Check the lengths and number opened.':
     !result.plausible?'At most '+fmt(result.limit)+' mm could remain after the cuts. Check this record.':
+    result.status==='remeasure'?'A1, the kerf and A2 differ from board A by '+fmt(Math.abs(result.gap))+' mm. Remeasure before comparing.':
+    result.status==='two_jobs'?'Two jobs share stock. Record and compare only a separately measured first job.':
     detail
    const leftover=kept===null?'Kept length unknown.':fmt(kept)+' mm kept for later.'
    summary.append(grid,create('p','',message+' '+leftover))
@@ -398,40 +402,12 @@ const bench=(()=>{
  }
  function serialize(){
   const later=$('later').value
-  const secondPlan=$('reserve').open && !$('reserveSheet').hidden
+  const secondPlan=hasSecondJob()
   const reserved=secondPlan?{parts:later.split(',').map(Number),fixed:reserveFixed}:null
   return {schema:'offcut-rescue/job-1',plan:config(),checked:[...task.done].sort((a,b)=>a-b),observed:task.record,reserved}
  }
  function validateLog(log){return BenchRecord.parse(log)}
- function decode(obj){
-  if(!obj||obj.schema!=='offcut-rescue/job-1'||!obj.plan)throw Error('Choose an Offcut Rescue job file.')
-  const {stock,parts,fresh,kerf,actual,rest,policy,locked}=obj.plan
-  const input={stock,parts,fresh,kerf}
-  if(!['keep','discard'].includes(policy)||typeof locked!=='boolean')throw Error('Unknown layout.')
-  const eng=Offcut.prepare(input)
-  if(parts[0]>eng.max)throw Error('The first target does not fit board A.')
-  const pair=rest!==null
-  const choices=pair?eng.measured(actual,rest,policy):eng.compare(actual,policy)
-  if(locked&&!choices.readings.some(row=>row.failed.length))throw Error('Could not reproduce the selected layout.')
-  const checked=obj.checked
-  if(!Array.isArray(checked)||checked.length>parts.length||new Set(checked).size!==checked.length||
-    !checked.every(id=>Number.isInteger(id)&&id>=0&&id<parts.length))throw Error('Invalid part checklist.')
-  let reserved=null
-  if(obj.reserved!==null){
-   const second=obj.reserved
-   if(locked||typeof second.fixed!=='boolean')throw Error('Invalid second job.')
-   const check=Offcut.checkReservation(input,actual,choices.exact.rest,policy,second.parts,pair)
-   if(second.fixed&&!check.stable)throw Error('Fixed layout missing for the second job.')
-   reserved={parts:second.parts,fixed:second.fixed}
-  }
-  const record=validateLog(obj.observed)
-  if(record){
-   const available=(policy==='keep'?actual:0)+choices.exact.rest+sum(stock.slice(1))+record.used*fresh
-   if(available<sum(parts))throw Error('The boards used cannot cover the part lengths. Check the number opened.')
-   if(record.kept!==null&&record.kept>available-sum(parts))throw Error('Leftovers exceed the material left after the parts.')
-  }
-  return {stock,parts,fresh,kerf,actual,rest,policy,locked,checked,record,reserved}
- }
+ const decode=obj=>ShopReview.inspect(obj).job
  function importJob(v){
   fields.forEach(id=>$(id).value=Array.isArray(v[id])?v[id].join(', '):v[id])
   paired=v.rest!==null
@@ -583,6 +559,7 @@ const bench=(()=>{
 
  function init(){
   initReview()
+  initShopReview(download)
   $('setup').open=!mobile.matches
   $('setup').addEventListener('toggle',()=>{
    if(!$('setup').open)document.body.classList.remove('editing')
@@ -598,9 +575,13 @@ const bench=(()=>{
   $('inspect').onclick=focusRisk
   $('save').onclick=save
   $('csv').onclick=csv
+  // planAhead runs first. Keep the visible assessment and the exported CSV in sync.
+  $('reserve').addEventListener('toggle',progress)
+  $('later').addEventListener('input',progress)
+  $('reserveLock').addEventListener('click',progress)
   $('exportOutcome').onclick=()=>{
    if(!curr||!task)return
-   download(stem()+'-summary.csv',BenchRecord.csv(curr,task.record,task.done.size),'text/csv;charset=utf-8')
+   download(stem()+'-summary.csv',BenchRecord.csv(curr,task.record,task.done.size,hasSecondJob()),'text/csv;charset=utf-8')
    status('Summary prepared for the first job. The totals in the two model columns are estimates.')
   }
   $('open').onclick=()=>$('upload').click()
@@ -665,7 +646,11 @@ const bench=(()=>{
    try{
     const record=validateLog({source:$('shop').checked?'shop':'trial',used:$('used').valueAsNumber,kept:$('kept').value===''?null:$('kept').valueAsNumber})
     const limit=BenchRecord.capacity(curr,record.used)
-    if(limit!==null && record.kept!==null && record.kept>limit){
+    if(limit===null){
+     $('used').focus()
+     throw Error('Check the board count. The parts cannot be made from this stock.')
+    }
+    if(record.kept!==null && record.kept>limit){
      $('kept').setAttribute('aria-invalid','true')
      $('kept').focus()
      throw Error('Enter at most '+fmt(limit)+' mm after saw cuts, or leave the length blank.')

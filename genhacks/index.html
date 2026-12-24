@@ -9,6 +9,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect fill='%23ea5626' width='40' height='40' rx='9'/%3E%3Cpath d='M5 10h16L11 30H5zm20 0h10v20H15Z' fill='white'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="panels.css">
 <link rel="stylesheet" href="bench.css">
+<link rel="stylesheet" href="review.css">
 </head>
 <body>
 <a class="skip" href="#actual">Skip to measurement</a>
@@ -122,6 +123,11 @@
      <button type="button" id="exportOutcome" class="line">Summary CSV</button>
     </div>
    </section>
+    <section class="box" id="batchLaunch">
+    <div><h2>Review saved jobs</h2><p>Compare the cut plans with the stock your workshop opened.</p></div>
+    <div><button type="button" id="openBatch" class="dark" aria-haspopup="dialog">Review files</button>
+     <button type="button" id="sampleBatch" class="link" aria-haspopup="dialog">Try six examples</button></div>
+   </section>
    <section class="box audit" id="tolerance" aria-labelledby="riskTitle">
     <h2 id="riskTitle" tabindex="-1">Measurement check</h2>
     <div id="check">
@@ -228,6 +234,39 @@
  </div>
  <button class="dark full" id="custom">Edit my own lengths <svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="m4 16 12-12a2.8 2.8 0 0 1 4 4L8 20l-5 1ZM14 6l4 4"/></svg></button>
 </dialog>
+<dialog id="workshop" aria-labelledby="batchTitle">
+ <div class="modalTop">
+  <h2 id="batchTitle" tabindex="-1">Workshop review</h2>
+  <button type="button" data-close class="ghost" aria-label="Close review"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+ </div>
+ <div class="batch-actions">
+  <input type="file" id="jobFiles" accept=".json,application/json" multiple hidden>
+  <button class="dark" id="pickJobs" type="button" aria-describedby="batchHelp">Choose job files</button>
+  <button id="seeExample" class="line" type="button">Try six examples</button>
+  <button id="batchCSV" type="button" class="line" disabled>Export CSV</button>
+ </div>
+ <p id="batchHelp">Select up to 24 JSON jobs, 16 KiB each. Files stay on this device. Each batch replaces the last one.</p>
+ <p id="batchError" role="alert" hidden></p>
+ <p class="batch-live" role="status" id="batchStatus"></p>
+ <div id="batchPanel" hidden>
+  <div class="batch-board">
+   <div class="batch-label"><strong id="batchSource"></strong><span id="filesUsed"></span></div>
+   <h3 id="batchHeadline"></h3>
+   <div id="lengthBars"></div>
+   <div id="batchMeasured"></div>
+  </div>
+  <section class="batch-records" aria-labelledby="batchHeading">
+   <div class="batch-label"><h3 id="batchHeading">File check</h3><span id="heldCount"></span></div>
+   <ol id="batchList" aria-label="Job results"></ol>
+  </section>
+ </div>
+ <details id="batchMethod">
+  <summary>Which files count?</summary>
+  <p>Each completed first job needs a workshop log and physically possible quantities. We rerun the layout and allow for the saw cuts. We exclude practice, missing or unlabelled logs, unfinished checks, two-job reservations and inconsistent measurements.</p>
+  <p>We match the first reading, stock, parts and kerf. Identical reports count once. Conflicting versions stay out together. For repeated identical jobs, review one at a time. Different readings can hide a duplicate, so pick one final file per job.</p>
+  <p>New stock length is the board count times the replacement length for that job. Kept material can include original stock. These figures describe self-reports. They cannot establish avoided waste. Names stay out of the CSV.</p>
+ </details>
+</dialog>
 <dialog id="help" aria-labelledby="guideTitle">
  <div class="modalTop"><h2 id="guideTitle">From a miscut to a cut list</h2><button type="button" data-close class="ghost" aria-label="Close"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
  <ol class="guide">
@@ -236,7 +275,7 @@
   <li><b>Check the real pieces.</b> Try the ±1 mm readings. The planner assumes a full kerf per cut and does not know about defects, angles, joining, sanding or clamping space.</li>
   <li><b>Take the plan to the bench.</b> Choose Check parts to review one piece at a time, or print the sheet. Choose Practice to try a log. Use Workshop only for a job you measured. Changing the layout starts a separate checklist. The first sheet and CSV cover one job. To work on two orders, print the separate two-job plan before making any cuts.</li>
  </ol>
- <p>Examples are simulations. Saving downloads a local JSON file. Opening a file recalculates the map on this device. Closing this page clears unsaved work. Export CSV lists the cuts. Summary CSV records one comparison per first job, with a separate source for practice and workshop records.</p>
+ <p>Examples are simulations. Saving downloads a local JSON file. Opening a file recalculates the map on this device. Use Review files to compare saved jobs without changing the current checklist. Expand a row to see the math or fix an exclusion. Closing this page clears unsaved work. Export CSV lists the cuts. Summary CSV records one comparison per first job, with a separate source for practice and workshop records.</p>
  <button class="dark full" data-close>Back to the plan</button>
 </dialog>
 <dialog id="magnify" aria-labelledby="inspectTitle">
@@ -300,6 +339,8 @@
 <script src="solver.js"></script>
 <script src="timber.js"></script>
 <script src="outcome.js"></script>
+<script src="batch.js"></script>
+<script src="review.js"></script>
 <script src="bench.js"></script>
 <script src="app.js"></script>
 </body></html>

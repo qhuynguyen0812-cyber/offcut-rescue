@@ -1,0 +1,81 @@
+/* The board length is the shared scale across jobs with different stock. */
+#batchLaunch{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:22px 24px}
+#batchLaunch p{font-size:14px;color:var(--mute);max-width:45ch;margin-top:6px}
+#batchLaunch>div:last-child{display:flex;align-items:center;gap:15px;flex-shrink:0}
+#workshop{width:min(740px,95vw);padding:0;overscroll-behavior:contain}
+#workshop .modalTop{padding:16px 24px 12px;position:sticky;top:0;background:var(--white);z-index:2;margin:0}
+#workshop .modalTop h2{font-size:26px}
+#batchTitle:focus{outline:none}
+#workshop{scroll-padding-top:74px}
+.batch-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 24px}
+#batchCSV{margin-left:auto}
+#batchHelp,#batchError{font-size:13px;color:var(--mute);margin:10px 24px 18px;line-height:1.5}
+#batchError{color:#972e06;font-weight:600}
+.batch-live{position:absolute;clip-path:inset(100%);width:1px;height:1px;overflow:hidden}
+.batch-board{margin:0 24px;color:#fffdf5;background-color:var(--forest);padding:20px 22px;border-radius:14px}
+.batch-label,.jobLine{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.batch-label{font-size:13px;font-weight:550}
+#batchSource{font:640 12px/1.4 var(--mono);letter-spacing:.045em;text-transform:uppercase;color:#d1edb1}
+#filesUsed{color:#ecf4e5;flex-shrink:0;font-variant-numeric:tabular-nums}
+#batchHeadline{font-size:clamp(24px,4.3vw,34px);margin:9px 0 16px;text-wrap:pretty;overflow-wrap:anywhere}
+#lengthBars{display:grid;row-gap:8px;grid-template-columns:auto 1fr auto;align-items:center;column-gap:14px}
+.stockLine{display:contents;font-size:14px}
+.stockLine b{font:600 14px/1.35 var(--mono);text-align:right}
+.stockTrack{display:block;height:17px;background:#386054;position:relative;border-radius:3px}
+.stockTrack span{display:block;height:100%;background:#cbe4b7;border-radius:3px}
+.opened .stockTrack span{background:#ffad5e}
+.stockTrack:after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(to right,transparent 0 calc(10% - 1px),#102e234f calc(10% - 1px) 10%);pointer-events:none}
+#batchMeasured{font-size:13px;color:#ecf4e5;line-height:1.5;margin-top:15px;border-top:1px solid #ffffff40;padding-top:12px;font-variant-numeric:tabular-nums}
+.batch-records{margin:20px 24px 0}
+.batch-records .batch-label{margin-bottom:9px}
+#heldCount,.jobName span{color:var(--mute);font-size:13px}
+#batchList{padding:0;list-style:none}
+.batch-records li{border-top:1px solid var(--line);font-size:14px;line-height:1.45}
+.jobLine{font-size:14px;font-weight:480;padding:11px 2px;min-height:46px;list-style:none;cursor:pointer;scroll-margin-top:6px}
+.jobLine::-webkit-details-marker{display:none}
+.jobLine:focus-visible{outline:2px solid #963407;outline-offset:1px}
+#workshop .jobInfo .jobLine:after{margin:0;padding:0;content:'+';display:grid;place-items:center;width:18px;color:var(--forest);font:600 16px var(--mono)}
+#workshop .jobInfo[open] .jobLine:after{content:'−'}
+.jobInfo[open]{background:#f5f6ec}
+.jobWhy{padding:7px 32px 13px;font-size:14px;line-height:1.5;color:var(--forest);max-width:74ch}
+.batch-records .number{font:550 12px var(--mono);color:var(--mute)}
+.jobName{display:grid;flex:1;min-width:0;overflow-wrap:anywhere}
+.jobName bdi{font-weight:640;unicode-bidi:isolate}
+.verdict{text-align:right;max-width:44%;font-size:13px;color:var(--green);font-weight:620}
+.held .verdict{color:#993806}
+.counted .verdict:before{content:'✓';display:inline-block;margin-right:5px}
+#batchMethod{margin:6px 24px 16px;border-top:1px solid var(--line)}
+#batchMethod summary{font-size:14px;font-weight:610;padding:13px 0;min-height:44px;color:var(--forest)}
+#batchMethod p{font-size:14px;margin-bottom:10px}
+@media(max-width:1100px){
+ #batchLaunch{flex-wrap:wrap;gap:10px}
+ #batchLaunch p{max-width:none}
+ #batchLaunch>div:last-child{flex-wrap:wrap;column-gap:12px;row-gap:2px;flex-shrink:1}
+}
+@media(max-width:590px){
+ #batchLaunch{padding:17px}
+ #workshop .modalTop{padding:10px 14px;gap:6px}
+ #workshop .modalTop h2{font-size:21px}
+ .batch-board,.batch-actions,#batchHelp,#batchError,.batch-records,#batchMethod{margin-inline:14px}
+ .batch-board{padding:14px}
+ .batch-actions{gap:6px}
+ #workshop button{font-size:13px;min-height:44px;padding:8px 10px}
+ #batchCSV{margin-left:0}
+ #batchHelp{margin-block:8px 14px}
+ #batchSource,.batch-label{font-size:11.5px}
+ #batchHeadline{margin-bottom:12px}
+ .stockLine{font-size:12px}
+ .stockLine b{font-size:12px}
+ #lengthBars{column-gap:8px}
+ .stockTrack{height:13px}
+ .jobLine{display:grid;grid-template-columns:19px minmax(0,1fr) 18px;gap:2px 6px;align-items:baseline}
+ .jobInfo .jobLine:after{grid-column:3;grid-row:1}
+ .jobWhy{padding:7px 18px 12px 27px}
+ .verdict{max-width:none;grid-column:2;text-align:left}
+ #batchMeasured{margin-top:12px;padding-top:10px}
+}
+.differed .verdict{padding:4px 8px;border-radius:5px;background:#fff1dd;color:#773707}
+.differed .verdict:before{content:none}
+#workshop:focus{outline:none}
+#workshop button:focus-visible{outline:3px solid #a93b0a;outline-offset:2px}
+@media print{#batchLaunch{display:none!important}}
