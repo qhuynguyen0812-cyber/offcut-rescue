@@ -124,7 +124,7 @@
     </div>
    </section>
     <section class="box" id="batchLaunch">
-    <div><h2>Review saved jobs</h2><p>Compare the cut plans with the stock your workshop opened.</p></div>
+    <div><h2>Review saved jobs</h2><p>Which jobs used more stock than planned? Compare up to 24 saved jobs.</p></div>
     <div><button type="button" id="openBatch" class="dark" aria-haspopup="dialog">Review files</button>
      <button type="button" id="sampleBatch" class="link" aria-haspopup="dialog">Try six examples</button></div>
    </section>
@@ -243,6 +243,7 @@
   <input type="file" id="jobFiles" accept=".json,application/json" multiple hidden>
   <button class="dark" id="pickJobs" type="button" aria-describedby="batchHelp">Choose job files</button>
   <button id="seeExample" class="line" type="button">Try six examples</button>
+  <button id="offsetExample" type="button" class="link">Try equal totals</button>
   <button id="batchCSV" type="button" class="line" disabled>Export CSV</button>
  </div>
  <p id="batchHelp">Select up to 24 JSON jobs, 16 KiB each. Files stay on this device. Each batch replaces the last one.</p>
@@ -253,6 +254,7 @@
    <div class="batch-label"><strong id="batchSource"></strong><span id="filesUsed"></span></div>
    <h3 id="batchHeadline"></h3>
    <div id="lengthBars"></div>
+   <div id="batchSplit" hidden></div>
    <div id="batchMeasured"></div>
   </div>
   <section class="batch-records" aria-labelledby="batchHeading">
@@ -263,8 +265,8 @@
  <details id="batchMethod">
   <summary>Which files count?</summary>
   <p>Each completed first job needs a workshop log and physically possible quantities. We rerun the layout and allow for the saw cuts. We exclude practice, missing or unlabelled logs, unfinished checks, two-job reservations and inconsistent measurements.</p>
-  <p>We match the first reading, stock, parts and kerf. Identical reports count once. Conflicting versions stay out together. For repeated identical jobs, review one at a time. Different readings can hide a duplicate, so pick one final file per job.</p>
-  <p>New stock length is the board count times the replacement length for that job. Kept material can include original stock. These figures describe self-reports. They cannot establish avoided waste. Names stay out of the CSV.</p>
+  <p>We match the first reading, stock, parts and kerf. Identical reports count once. Conflicting versions stay out until you identify one final, eligible report from the original record. Undo returns the group to review. For repeated identical jobs, review one at a time. Different readings can hide a duplicate, so pick one final file per job.</p>
+  <p>New stock length is the board count times the replacement length for that job. Kept material can include original stock. Over and under plan are added separately. Opposite changes can cancel in the total. These figures describe self-reports. They cannot establish avoided waste. Names stay out of the CSV.</p>
  </details>
 </dialog>
 <dialog id="help" aria-labelledby="guideTitle">
@@ -275,7 +277,7 @@
   <li><b>Check the real pieces.</b> Try the ±1 mm readings. The planner assumes a full kerf per cut and does not know about defects, angles, joining, sanding or clamping space.</li>
   <li><b>Take the plan to the bench.</b> Choose Check parts to review one piece at a time, or print the sheet. Choose Practice to try a log. Use Workshop only for a job you measured. Changing the layout starts a separate checklist. The first sheet and CSV cover one job. To work on two orders, print the separate two-job plan before making any cuts.</li>
  </ol>
- <p>Examples are simulations. Saving downloads a local JSON file. Opening a file recalculates the map on this device. Use Review files to compare saved jobs without changing the current checklist. Expand a row to see the math or fix an exclusion. Closing this page clears unsaved work. Export CSV lists the cuts. Summary CSV records one comparison per first job, with a separate source for practice and workshop records.</p>
+ <p>Examples are simulations. Saving downloads a local JSON file. Opening a file recalculates the map on this device. Use Review files to compare saved jobs without changing the current checklist. Try equal totals to see two opposite differences. Expand a row to see the math or fix an exclusion. Closing this page clears unsaved work. Export CSV lists the cuts. Summary CSV records one comparison per first job, with a separate source for practice and workshop records.</p>
  <button class="dark full" data-close>Back to the plan</button>
 </dialog>
 <dialog id="magnify" aria-labelledby="inspectTitle">

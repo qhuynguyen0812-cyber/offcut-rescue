@@ -2,11 +2,31 @@
 
 **A 620 mm rail came out at 605. Can you still finish the job with the boards you have?**
 
-[Review six simulated jobs](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#workshop) · [Try eight published lengths](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#enclosure) · [Try the 1 mm test](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#tail-727) · [Plan two jobs from the same stock](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#two-jobs) · [See why a perfect first cut can still cost a board](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#two-pieces) · [Open the live planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/) · [Compare 591 and 590 mm](#when-a-working-sheet-costs-more) · [Try the 751 mm test](#same-purchase-different-layout) · [Check the math](#why-the-search-is-exact) · [See all 997 readings](#when-does-keeping-a1-change-the-purchase) · [Test cases](check.cjs)
+[Open the planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/) · [Review six simulated jobs](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#workshop) · [Find the two mismatches](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#equal-totals) · [Check the math](#why-the-search-is-exact)
 
 Offcut Rescue replans a small cut list after the first piece has already been separated. It compares the minimum number of new boards with that piece available and with it set aside. Both plans keep the other half. The printed sheet labels the sources, parts and leftovers so the next person can check the plan.
 
 ![The 605 mm piece becomes the 590 mm rail, and board B supplies the original 620 mm rail.](images/rescue.png)
+
+## Can the workshop total hide a mistake?
+
+A teacher reviewing the wood used by a class sees exactly one metre in the plan and one metre in the log. Before ordering next week's stock, the teacher needs to know which jobs matched. [Open the four simulated files](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks/#equal-totals). Offline, choose **Review files** and then **Try equal totals**.
+
+![Two plans and two workshop reports each total 1,000 mm. Neither job matched.](images/equal-totals.png)
+
+| File | New stock planned | New stock opened | What to check |
+| --- | ---: | ---: | --- |
+| 01 | 1,000 mm | 0 mm | The fixed layout protects against a 1 mm error. At exactly 590 mm the piece fits a rail without a trim. |
+| 02 | 0 mm | 1,000 mm | The layout fits. The report alone cannot tell us why an extra board was opened. Ask the maker. |
+| 03 and 04 | Excluded | Excluded | One rack has two conflicting records. Review the original job sheet before choosing. |
+
+Open **04**. Both files describe the same 607 mm reading and zero new boards. The simulated job sheet records 12 mm kept. File 04 claims 28 mm. From 2,000 mm of stock, subtract 1,958 mm of parts and five 3 mm saw cuts. Only 27 mm can remain.
+
+Choose **Review file 03**, then **Use file 03 as final**. One of three jobs now matches the plan. Known retained length becomes 32 mm, from 0 + 20 + 12. The total new stock stays at one metre on each side. The report still shows a metre over plan and a metre under it. **Undo choice of file 03** restores the first comparison. The source files stay untouched.
+
+The CSV records the chosen row as `selected` and its other versions as `superseded`. Those excluded rows have a reference to the chosen file and blank amounts. A new batch or closing the review clears the choices. Export before closing. No identifying file names enter the CSV.
+
+[See the phone comparison](images/compare-reports.png) · [Run the review tests](batch.test.cjs)
 
 ## Check the estimate against a job
 
@@ -18,7 +38,7 @@ Open [the planner](https://qhuynguyen0812-cyber.github.io/offcut-rescue/genhacks
 
 The maximum possible kept length excludes the first cut from the remaining pieces and subtracts all subsequent full kerfs. At the minimum board count this uses the solver's minimum cut count. For another count it minimizes cuts across feasible assignments with that supply. Extra untouched boards can be retained at full length. This upper bound cannot establish which shape or quality of offcut was useful.
 
-In the workshop edition folder, run `node --test outcome.test.cjs kept.test.cjs batch.test.cjs`. A separate simulator checks physical placements for 15,360 inputs, including zero kerf and unequal measured pairs.
+In the workshop edition folder, run `node --test outcome.test.cjs kept.test.cjs batch.test.cjs`. These 33 tests cover individual reports, physical limits and batches. A separate simulator checks physical placements for 15,360 inputs, including zero kerf and unequal measured pairs.
 
 [Phone layout](images/mobile.png) · [Practice record](images/practice.png)
 
@@ -41,7 +61,7 @@ The three comparable plans called for **1,000 mm** of new stock. The example rep
 
 **Try your files.** Use **Review files** and choose up to 24 saved job JSON files, each at most 16 KiB. Select the final file for each first job. A new selection replaces the review. The tool recalculates each plan, including the selected fixed layout, and checks the reported supply against the physical cutting limit. Pending checklists, inconsistent measurements, shared two-job stock and missing or practice logs are excluded. The summary of a single job also holds back a comparison while its two measured halves disagree with board A or while a second plan shares the stock.
 
-**Check for revisions.** Jobs are grouped by board A, remaining stock, part lengths, kerf and the first reading. Equal workshop reports count once. Different quantities or layouts in a group hold back the whole group. Separate jobs with identical dimensions can collide. Changed measurements can hide duplicates. The files have no persistent customer or job identifiers. Check the file list and review independent identical jobs one at a time.
+**Check for revisions.** Jobs are grouped by board A, remaining stock, part lengths, kerf and the first reading. Equal workshop reports count once. When quantities or layouts differ, the group stays out until a reviewer explicitly selects one eligible version. File order does not decide which one counts. Separate jobs with identical dimensions can collide. Changed measurements can hide duplicates. The files have no persistent customer or job identifiers. Check the file list and review independent identical jobs one at a time.
 
 **Export the evidence.** The batch CSV gives the file number, decision, related rows, planned and opened lengths and known kept lengths in millimetres. Excluded rows leave amounts blank. File names stay on screen and are omitted from the export. Simulated output is marked on every row. Only combine jobs with comparable stock. Length alone cannot measure material value, carbon or waste prevented.
 
@@ -213,6 +233,8 @@ Run [`node verify.cjs`](verify.cjs) from the `genhacks/` directory with Node.js 
 The grid covers first boards up to 8 mm, an optional second board up to 5 mm, one to three parts of 1–5 mm, kerfs of 0–2 mm and replacements of 4, 6 or 8 mm. Parts are listed in descending order. The grid excludes parts that cannot fit a replacement individually. It tests every valid split for each remaining input. The form also checks that the intended first part fits board A. The limit cases sample five readings at each of four kerfs. These tests supplement the proof above and exercise the exact mode from the [original entry](https://github.com/qhuynguyen0812-cyber/offcut-rescue/blob/967485c08f6ddb672b98366732a3ca26574fb618/solver.js).
 
 ## Testing and changes
+
+The workshop revision was checked with simulated files in Chrome, Edge and WebKit. The tests exercise choosing and undoing a correction, a 24-version conflict, keyboard focus, invalid file replacement and CSV exports. These are browser checks at simulated viewport sizes, including 320 px. No physical phone was used.
 
 Run `node check.cjs` with Node.js 22 or newer. No installation is required. An independent recursive simulator places one piece at a time into physical remainders, including fresh boards. The suite compares all three objective values for both policies on 700 reproducible small jobs. It also checks every ID and each board's length balance. The interface was exercised at sixteen widths from 320 to 1440 pixels, including keyboard use, invalid values and print styling.
 

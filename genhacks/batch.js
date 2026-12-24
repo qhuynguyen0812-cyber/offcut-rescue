@@ -54,7 +54,7 @@ const ShopReview=((Offcut,BenchRecord)=>{
   const reason=r.source==='trial'?'practice':r.source==='legacy'?'unknown':
     !j.record?'no_log':r.status==='two_jobs'?'two_jobs':r.status==='remeasure'?'length':
     !r.complete?'incomplete':!r.comparison?'impossible':'counted'
-  return {number,group,signature,reason,source:r.source,actual:j.actual,
+  return {number,group,signature,reason,assessment:reason,policy:j.policy,locked:j.locked,source:r.source,actual:j.actual,
    fresh:j.fresh,parts:j.parts.length,planned:r.planned,used:r.used,kept:r.kept,
    checked:j.checked.length,limit:r.limit,gap:r.gap,minimum:r.minimum,rest:s.rest,kerf:j.kerf}
  }
@@ -80,19 +80,49 @@ const ShopReview=((Offcut,BenchRecord)=>{
     for(const r of candidates.slice(1)){r.reason='copy';r.related=[first.number]}
    }
   }
+  return totals(rows,example)
+ }
+ // Rebuild both sides. Equal net stock can mask two opposite departures.
+ function totals(rows,example){
   const include=rows.filter(r=>r.reason==='counted')
+  const differences=include.map(r=>(r.used-r.planned)*r.fresh)
+  const over=sum(differences.filter(n=>n>0))
+  const under=-sum(differences.filter(n=>n<0))||0
   const measured=include.filter(r=>r.kept!==null)
   const planned=include.length?sum(include.map(r=>r.planned*r.fresh)):null
   const opened=include.length?sum(include.map(r=>r.used*r.fresh)):null
   const retained=measured.length?sum(measured.map(r=>r.kept)):null
-  return {example,rows,count:include.length,planned,opened,retained,measured:measured.length,
+  return {example,rows,count:include.length,planned,opened,retained,over,under,measured:measured.length,
    matched:include.filter(r=>r.used===r.planned).length}
  }
- function example(){
+ // A reviewer may select one eligible revision after checking the original
+ // job sheet. No file order or timestamp is evidence of priority.
+ function chooseVersion(report,number){
+  if(!Number.isInteger(number))throw Error('Choose a file number.')
+  const row=report.rows[number-1]
+  if(!row || row.assessment!=='counted' || (row.reason!=='conflict'&&!row.selected))
+    throw Error('Only a complete, consistent workshop report can be selected.')
+  const group=report.rows.filter(r=>r.source==='shop'&&r.group===row.group)
+  const undo=!!row.selected
+  const rows=report.rows.map(r=>{
+   if(!group.includes(r))return r
+   const peers=group.filter(peer=>peer.number!==r.number).map(peer=>peer.number)
+   const selected=!undo&&r.number===number
+   return {...r,selected,related:undo||selected?peers:[number],
+    reason:undo?'conflict':selected?'counted':'superseded'}
+  })
+  return totals(rows,report.example)
+ }
+ function example(offset=false){
   function job(actual,used,kept,source='shop',fresh=1000){
    return {schema:'offcut-rescue/job-1',plan:{stock:[1000,1000],parts:[620,590,374,374],
     fresh,kerf:3,actual,rest:null,policy:'keep',locked:false},checked:[0,1,2,3],
     observed:{source,used,kept},reserved:null}
+  }
+  if(offset){
+   const fixed=job(590,0,0)
+   fixed.plan.locked=true
+   return review([fixed,job(605,1,20),job(607,0,12),job(607,0,28)],true)
   }
   return review([job(605,0,15),job(591,1,0),job(593,1,null,'shop',1200),
    job(605,0,15),job(620,0,22,'trial'),job(594,0,28)],true)
@@ -102,10 +132,10 @@ const ShopReview=((Offcut,BenchRecord)=>{
   const header='batch,file_number,decision,related_files,planned_new_mm,opened_new_mm,kept_mm'
   return [header,...result.rows.map(r=>{
    const yes=r.reason==='counted'
-   return [result.example?'simulated':'local',r.number,r.reason,r.related?.join('|')||'',
+   return [result.example?'simulated':'local',r.number,r.selected?'selected':r.reason,r.related?.join('|')||'',
     yes?r.planned*r.fresh:null,yes?r.used*r.fresh:null,yes?r.kept:null].join(',')
   })].join('\r\n')+'\r\n'
  }
- return Object.freeze({inspect,review,csv,example,maxFiles,maxBytes})
+ return Object.freeze({inspect,review,csv,example,chooseVersion,maxFiles,maxBytes})
 })(typeof module==='undefined'?Offcut:require('./solver.js'),typeof module==='undefined'?BenchRecord:require('./outcome.js'))
 if(typeof module!=='undefined')module.exports=ShopReview

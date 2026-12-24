@@ -132,3 +132,87 @@ test('A duplicate from a mixed batch cannot change totals when file order change
   assert.equal(csv(r).trim().split('\r\n').length,5)
  }
 })
+
+const {chooseVersion}=require('./batch')
+test('Equal totals can hide two opposite changes in actual opening lengths',()=>{
+ const r=example(true)
+ assert.deepEqual([r.count,r.planned,r.opened,r.matched,r.over,r.under],[2,1000,1000,0,1000,1000])
+ assert.deepEqual(codes(r),['counted','counted','conflict','conflict'])
+ assert.deepEqual(r.rows.slice(2).map(x=>x.assessment),['counted','impossible'])
+ assert.equal(r.rows[3].limit,27)
+ assert.equal(r.measured,2)
+})
+test('Exclude both versions by default. A valid choice is reversible and auditable',()=>{
+ const input=example(true)
+ const before=csv(input)
+ const next=chooseVersion(input,3)
+ assert.equal(csv(input),before)
+ assert.deepEqual([next.retained,next.measured,next.count,next.matched],[32,3,3,1])
+ assert.equal(csv(next).split('\r\n')[3],'simulated,3,selected,4,0,0,12')
+ assert.equal(csv(next).split('\r\n')[4],'simulated,4,superseded,3,,,')
+ assert.equal(csv(chooseVersion(next,3)),before)
+ assert.throws(()=>chooseVersion(input,4))
+ for(const n of [-1,1,2,0,5,1.5,'3',null,Infinity])assert.throws(()=>chooseVersion(input,n))
+})
+test('Groups stay independent. Undo does not revive superseded siblings in another group',()=>{
+ const r=review([files(),files(605,0,9),files(606,0,4),files(606,1,8),files()])
+ const x=chooseVersion(chooseVersion(r,2),4)
+ assert.deepEqual(codes(x),['superseded','counted','superseded','counted','superseded'])
+ assert.deepEqual([x.retained,x.opened,x.over,x.under],[17,1000,1000,0])
+ assert.throws(()=>chooseVersion(x,1))
+ const y=chooseVersion(x,2)
+ assert.deepEqual(codes(y),['conflict','conflict','superseded','counted','conflict'])
+ assert.deepEqual([y.count,y.retained,y.over],[1,8,1000])
+ assert.equal(csv(chooseVersion(y,4)),csv(r))
+})
+test('Practice, invalid, held, duplicate and impossible reports are never selectable',()=>{
+ const reopened=files(),gap=files(),two=files(),unknown=files()
+ reopened.checked.pop();gap.plan.rest=391;two.reserved={parts:[350,400],fixed:false};delete unknown.observed.source
+ const r=review([files(),reopened,gap,two,unknown,files(605,0,9,'trial'),files(605,0,28),{},files(603),files(603)])
+ assert.deepEqual(codes(r),['conflict','conflict','conflict','conflict','unknown','practice','conflict','invalid','counted','copy'])
+ for(let i=2;i<=10;i++)assert.throws(()=>chooseVersion(r,i))
+ const c=chooseVersion(r,1)
+ assert.deepEqual([c.count,c.measured,c.retained],[2,2,30])
+ assert.deepEqual(codes(c).slice(4,6),['unknown','practice'])
+})
+test('Differences use individual board lengths, include zero and omit unopened or held records',()=>{
+ const over=files(605,1,null),under=files(590,0,0),reopen=files(606,1)
+ over.plan.fresh=1200;under.plan.locked=true;reopen.checked=[]
+ const r=review([over,under,over,reopen])
+ assert.deepEqual([r.over,r.under,r.opened-r.planned,r.matched,r.retained,r.measured],[1200,1000,200,0,0,1])
+ assert.deepEqual([review([null]).over,review([null]).under],[0,0])
+})
+test('All 24 versions can be resolved in any position and return to the same bytes',()=>{
+ const rows=Array.from({length:24},(_,i)=>files(605,0,i))
+ const r=review(rows)
+ assert.equal(r.count,0)
+ for(let n=1;n<=24;n++){
+  const c=chooseVersion(r,n)
+  assert.deepEqual([c.count,c.retained,c.rows[n-1].related.length],[1,n-1,23])
+  assert.ok(c.rows.filter(x=>x.reason==='superseded').every(x=>x.related[0]===n))
+  assert.equal(csv(chooseVersion(c,n)),csv(r))
+ }
+})
+
+test('A selected version that exceeds the plan contributes only its own opened stock',()=>{
+ const costly=files(605,2,null)
+ costly.plan.fresh=1200
+ const input=review([files(),costly,files(607,0,0)])
+ const selected=chooseVersion(input,2)
+ assert.deepEqual([selected.count,selected.matched,selected.retained,selected.measured],[2,1,0,1])
+ assert.deepEqual([selected.over,selected.under,selected.opened,selected.planned],[2400,0,2400,0])
+ assert.ok(csv(selected).includes('local,2,selected,1,0,2400,\r\n'))
+ assert.equal(csv(chooseVersion(selected,2)),csv(input))
+})
+test('Batch arithmetic stays exact with a total above the signed 32-bit limit',()=>{
+ const data=Array.from({length:24},(_,i)=>{
+  const file=files(600+i,999,0)
+  file.plan.fresh=99999
+  return file
+ })
+ const result=review(data)
+ assert.equal(result.count,24)
+ assert.equal(result.opened,24*999*99999)
+ assert.equal(result.opened-result.planned,result.over-result.under)
+ assert.equal(result.retained,0)
+})
